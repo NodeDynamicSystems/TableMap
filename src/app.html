@@ -27,7 +27,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,[c
 .tools button[aria-pressed=true] kbd{color:var(--accink);border-color:currentColor}
 .tools .sep{height:1px;background:var(--line);margin:4px 2px}
 .stage{position:relative;min-height:0;background:#121015;overflow:hidden}
-#dm{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;display:block}
+#dm{position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;cursor:crosshair;display:block}
 .hud{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;pointer-events:none}
 .hud>*{pointer-events:auto}
 #hint{background:rgba(18,16,21,.86);color:#ece6dc;padding:8px 12px;border-radius:8px;font-size:15px;max-width:640px}
@@ -277,13 +277,18 @@ input[type=number]{width:72px}
 body.tv{display:block}
 body.tv header,body.tv .app{display:none}
 @media(max-width:900px){
- body{display:block;overflow:auto;height:auto}
- .app{display:block}
- .tools{flex-direction:row;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:8px max(2vw,16px)}
+ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+ .app{display:flex;flex-direction:column;flex:1;min-height:0}
+ .tools{flex-direction:row;overflow-x:auto;border:0;border-bottom:1px solid var(--line);padding:6px max(2vw,12px);flex:none}
  .tools button{flex:none;gap:8px}
  .tools .sep{display:none}
- .stage{height:62vh}
- aside{border:0;padding:4px max(5vw,16px,env(safe-area-inset-left,0px)) 32px}
+ .stage{flex:1;min-height:0;margin-bottom:calc(58px + env(safe-area-inset-bottom))}
+ aside{position:fixed;left:0;right:0;bottom:0;z-index:12;max-height:60dvh;overflow-y:auto;border:0;border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(0,0,0,.35);padding:0 max(4vw,14px) calc(20px + env(safe-area-inset-bottom));transform:translateY(calc(100% - 58px - env(safe-area-inset-bottom)));transition:transform .22s ease}
+ aside.open{transform:none}
+ aside .stabs{padding:8px 0}
+ aside .stabs button{min-height:42px}
+ header{padding:6px 12px}
+ header h1 small{display:none}
 }
 
 #bgbar,#recbar{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:3;max-width:calc(100% - 400px);min-width:280px;background:rgba(18,16,21,.92);color:#ece6dc;border:1px solid #4a4252;border-radius:10px;padding:8px 12px;font:15px/1.35 'Alegreya Sans',sans-serif;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -371,6 +376,18 @@ body:not(.tv) #tvask{position:fixed}
 #comaps li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--acc)}
 #comaps .mn{flex:1;font-weight:700}#comaps small{color:var(--mute)}
 .cocode{font:800 22px/1 ui-monospace,monospace;letter-spacing:.15em;color:var(--acc)}
+
+html,body{touch-action:manipulation;overscroll-behavior:none}
+#card.min>:not(.ch):not(:has(#hpamt)){display:none}
+#card .ch .cmin{font-size:22px}
+@media (pointer:coarse){
+ #card{width:min(330px,calc(100% - 24px));max-height:58%}
+ #hint .hd{display:none}#hint.open .hd{display:inline}
+ #hint{max-width:min(640px,calc(100% - 90px))}
+ #hint .hdone{margin-left:6px}
+}
+#hint button.hdone{background:#3fd0b6;color:#0b1d1a;border-color:transparent}
+#itemrow input{flex:1;min-width:0}
 </style>
 
 <header>
@@ -464,6 +481,7 @@ body:not(.tv) #tvask{position:fixed}
    <input type="search" id="find" placeholder="Search everything: goblin, boat, cage trap…" autocomplete="off" aria-label="Find a creature or object">
    <div class="ctabs" id="ctabs"><button data-cat="common" aria-pressed="true">Common</button><button data-cat="monsters" aria-pressed="false">All monsters</button><button data-cat="objects" aria-pressed="false">Objects</button><button data-cat="traps" aria-pressed="false">Traps</button><button data-cat="mine" aria-pressed="false">Mine</button></div>
    <div class="cre" id="cre"></div>
+   <div class="row" id="itemrow"><input id="itemn" list="lootlist" placeholder="Place an item: Potion of healing, Spell scroll…" aria-label="Item to place"><button class="b" id="itembtn">Place</button></div>
    <div class="row army"><label>How many <input type="number" id="armyn" min="2" max="60" value="12" aria-label="How many"></label><button class="b" id="armybtn">Make an army</button><button class="b" id="surround">Surround the party</button></div>
    <p class="mut">Click a creature in the list, then press one of these. An army waits hidden where you click; use Send on it to march it anywhere, hidden or charging in.</p>
    <details class="addown"><summary>Add your own creature or thing</summary><div class="row"><input id="ownn" placeholder="Name" aria-label="Name"><input id="owne" placeholder="Icon, like 🐲" aria-label="Icon (optional)" style="width:120px"><select id="owns" aria-label="Size"><option value="1">Medium</option><option value="2">Large</option><option value="3">Huge</option><option value="4">Gargantuan</option></select><button class="b" id="ownadd">Add</button></div><p>It's saved under Mine. After placing it, its card lets you add a picture, loot or conditions.</p></details>
@@ -926,6 +944,7 @@ function addToken(cr,x,y){
  const s=$('#size').value==='auto'?cr.s:+$('#size').value,off=Math.floor((s-1)/2);
  const t={id:S.nid++,e:cr.e,n:cr.n,c:cr.c||'',k:cr.k||'',dir:Math.PI/2,x:x-off,y:y-off,s,hid:cr.h?false:(hidden()||!S.fog[K(x,y)]),enter:0,m:cr.m||''};if(cr.h)t.h=cr.h;if(cr.trap){t.trap={...cr.trap,armed:true};t.hid=false}if(cr.ov){t.ov=JSON.parse(JSON.stringify(cr.ov));t.hp=t.mhp=cr.ov.mhp}else if(t.m&&S.monOv&&S.monOv[t.m]){t.hp=t.mhp=S.monOv[t.m].mhp}if(cr.hp){t.hp=cr.hp;t.mhp=cr.hp}
  if(cr.link){t.link={k:cr.link,to:null,map:null};t.hid=false}
+ if(!cr.link&&!cr.h&&!cr.trap&&!cr.m&&ITEMISH.has(cr.e)){t.item=true;t.loot=[{n:TREASURE[cr.e]?TREASURE[cr.e]():cr.n}];t.n=t.loot[0].n;t.hid=false}
  if(recId&&!t.h&&!t.trap&&!t.link){t.hid=true;recordShowSilent(t.id)}
  if(!t.hid&&$('#dramatic').checked&&s>=2)t.enter=now();
  S.tokens.push(t);if(t.link)autoLink(t);sel=t.id;changed();
@@ -1963,7 +1982,7 @@ function hintFor(){
  if(tool==='secret')return`<b>Secret</b> · Click a wall. Click it again to undo. `+[['door','Secret door'],['crack','Cracked wall'],['grate','Grate']].map(([k,n])=>`<button data-sk="${k}" aria-pressed="${k===secKind}">${n}</button>`).join('');
  if(tool==='send'&&sendIds)return`<b>Send ${sendIds.length>1?sendIds.length+' creatures':esc((S.tokens.find(o=>o.id===sendIds[0])||{}).n||'')}</b> · Click where they go. ${sendShow?'They appear and charge in.':'Hidden ones stay hidden while they move.'}${recId?' It waits for Play.':''} Esc cancels.`;
  if(tool==='army'&&armySpec)return`<b>Army of ${armyN()} ${esc(armySpec.n)}</b> · Click where they gather. They wait hidden until you reveal or send them. Esc cancels.`;
- if(tool==='keydrop'&&keyDrop)return`<b>${esc(keyDrop)}</b> · Click the square where the key lies.`;
+ if(tool==='keydrop'&&keyDrop)return`<b>${esc(keyDrop)}</b> · Tap the square where it lies. Players see it once that spot is revealed.`;
  if(tool==='pen')return`<b>Pen</b> · Drag to draw. Players see it. `+['#ffd84a','#ff5a4a','#3fd0b6','#ffffff','#8a6cff'].map(c=>`<button data-pc="${c}" aria-pressed="${c===penCol}" aria-label="Colour ${c}" style="background:${c};width:30px;padding:0"></button>`).join('')+'<button id="penclear">Clear all drawing</button>';
  if(tool==='mapimg'&&mapPic)return`<b>Map picture</b> · Width <input id="mpw" type="number" min="2" max="200" value="${mapPic.sq}" aria-label="Width in squares" style="width:70px"> squares. Click where its top-left corner goes. Esc cancels.`;
  if(tool==='target'&&atkPend){const t=S.tokens.find(o=>o.id===atkPend.id);if(t)return`<b>${esc(t.n)}: ${esc(atkPend.n)}</b> · ${atkPend.list.some(a=>a.heal)?'Click who to heal (it can be itself)':'Click the hero or creature it targets'}. Esc cancels. <button id="justroll">Just roll</button>`}
@@ -1971,16 +1990,16 @@ function hintFor(){
  if(tool==='breath'){const t=S.tokens.find(t=>t.id===breathTok);if(t){const o=aimOpt,ln=o.shape==='cone'||o.shape==='line',sizes=ln?[15,30,60,90,120]:[5,10,15,20,30,40,60,120],ft=Math.round(o.len*5);if(!sizes.includes(ft))sizes.push(ft);sizes.sort((a,b)=>a-b);
   return`<b>${esc(t.n)}</b>${o.name?' · '+esc(o.name):''} · ${o.shape==='aura'?'Click the map to set it off.':ln?'Click the direction to aim.':'Click where it lands.'} Esc cancels.<br>`+SHAPES.map(([k,n])=>`<button data-sh="${k}" aria-pressed="${o.shape===k}">${n}</button>`).join('')+
   `<select id="aimsize" aria-label="Size">${sizes.map(f=>`<option value="${f}"${f===ft?' selected':''}>${f} ft</option>`).join('')}</select><select id="aimtype" aria-label="Damage type">${Object.keys(BR).map(k=>`<option value="${k}"${k===o.type?' selected':''}>${cap(BR[k].w)}</option>`).join('')}</select>`}}
- if(tool==='token'&&pending)return`<b>${esc(pending.n)}</b> · Click the map to place one. Hold Shift to place several.`;
+ if(tool==='token'&&pending)return`<b>${esc(pending.n)}</b> · Tap the map to place one. <button data-more="1" aria-pressed="${placeMore}">Place several</button>`;
  if(tool==='stamp'&&ghost)return`<b>${esc(ghost.n)}</b> (${ghost.m.w} × ${ghost.m.h}) · Click the map to drop it. Hold Shift for several. <button id="rot">Rotate (Q)</button><button id="smaller">Smaller (−)</button><button id="bigger">Bigger (+)</button>`;
- const t=TOOLS.find(t=>t.id===tool)||TOOLS[0];return`<b>${t.n}</b> · ${t.h}`;
+ const t=TOOLS.find(t=>t.id===tool)||TOOLS[0];return`<b>${t.n}</b> <span class="hd">· ${t.h}</span>`;
 }
 function setTool(id){
  tool=id;if(id!=='send')sendIds=null;if(id!=='army')armySpec=null;if(id!=='keydrop')keyDrop=null;if(id!=='mapimg')mapPic=null;if(id!=='token')pending=null;if(id!=='breath')breathTok=null;if(id!=='target')atkPend=null;if(id!=='call')callSrc=null;if(id!=='stamp')ghost=null;
  document.querySelectorAll('#tools button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===id));
  document.querySelectorAll('#cre button,#heroes button').forEach(b=>b.setAttribute('aria-pressed',id==='token'&&pending&&b.dataset.i===pending.key));
  document.querySelectorAll('#lib .chip').forEach(b=>b.setAttribute('aria-pressed',id==='stamp'&&ghost&&b.dataset.i===ghost.key));
- $('#hint').innerHTML=hintFor();renderFxUI();renderSecUI();
+ $('#hint').innerHTML=hintFor()+(tool!=='select'&&matchMedia('(pointer:coarse)').matches?'<button class="hdone" data-hdone="1">Done</button>':'');$('#hint').classList.remove('open');renderFxUI();renderSecUI();
  setCursor();
 }
 function setCursor(){const t=hover&&!localTV&&(tool==='select'||tool==='token'||tool==='stamp')?hitTok(hover.x,hover.y):null;
@@ -1988,7 +2007,7 @@ function setCursor(){const t=hover&&!localTV&&(tool==='select'||tool==='token'||
  const dh=hover&&!localTV&&tool==='select'&&!t&&!lab&&S.cells[K(hover.x,hover.y)]?.t==='door';
  dm.style.cursor=drag&&(drag.k==='tok'||drag.k==='label')?'grabbing':lab?'move':dh?'pointer':drag&&drag.k==='pan'?'grabbing':t?'grab':tool==='select'?'default':tool==='tv'?'move':'crosshair'}
 function renderSel(){
- renderCard();
+ renderCard();cardDeco();
  const t=S.tokens.find(t=>t.id===sel),b=$('#selbar'),lr=S.rooms.find(r=>r.id===selLabel),dc=selDoor&&S.cells[selDoor],dd=selDeco&&S.cells[selDeco];
  if(localTV){b.hidden=true;return}
  if(b.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
@@ -1996,11 +2015,12 @@ function renderSel(){
   if(lockMode){const hs=(S.heroes||[]),ms=S.tokens.filter(o=>!o.h&&!o.item&&!o.trap&&!o.link&&!o.dead&&(o.m||!isObjTok(o)));b.innerHTML=`<span>Lock with</span><input id="lockname" value="${esc(nextKeyName())}" aria-label="Key name"><select id="lockgive" aria-label="Who has the key"><option value="">I'll hand out the key myself</option><option value="map">Drop the key somewhere on the map</option>${hs.length?`<optgroup label="A hero carries it">${hs.map(h=>`<option value="h:${h.id}">${esc(h.n)}</option>`).join('')}</optgroup>`:''}${ms.length?`<optgroup label="A creature drops it when it dies">${ms.slice(0,60).map(o=>`<option value="t:${o.id}">${esc(o.n)}${roomOfTok(o)?' ('+esc(roomOfTok(o))+')':''}</option>`).join('')}</optgroup>`:''}</select><button data-a="dlockok">Lock it</button><button data-a="dlockx">Cancel</button>`;return}
   b.innerHTML=`<span>${dc.sec?'Secret door':'Door'}${dc.lock?' · 🔒 needs the '+esc(dc.lock):''}${dc.perm?' · open for good':''}${dc.sec&&!dc.found&&!dc.open?' · players see a wall':''}</span><button data-a="dopen">${dc.open?'Close door':dc.lock?'Unlock and open':'Open door'}</button>${dc.lock?'<button data-a="dunlock">Unlock</button>':dc.open?'':'<button data-a="dlock">Lock with a key</button>'}${dc.sec&&!dc.found?'<button data-a="dfound">Let players find it</button>':''}<button data-a="dwall">Wall it up</button>`;return}
  if(dd&&dd.d){b.hidden=false;b.innerHTML=`<span>${dd.d} ${esc(DECN[dd.d]||'Scenery')}</span><input id="deconote" placeholder="What players see when they tap it" value="${esc(dd.note||'')}" aria-label="Description"><input id="decoloot" placeholder="Hidden inside: 20 gp, silver ring" value="${esc((dd.hl||[]).join(', '))}" aria-label="Hidden loot"><button data-a="decosave">Save</button><button data-a="decodel">Remove it</button>`;return}
- if(lr){b.hidden=false;const lt=roomLoot(lr),n=lt.reduce((s2,o)=>s2+(o.loot||[]).filter(i=>!i.to).length,0);b.innerHTML=`<span>${esc(lr.n)}</span><button data-a="ren">Rename</button><button data-a="rloot">${lt.length?`Loot here (${n} item${n===1?'':'s'})`:'Add loot'}</button>${ROOMLOOT[lr.pre||baseName(lr.n)]?'<button data-a="rreroll">New random loot</button>':''}<button data-a="hidt">Hide title</button><button data-a="delr">Delete room</button>`;return}
+ if(lr){b.hidden=false;const lt=roomLoot(lr),n=lt.reduce((s2,o)=>s2+(o.loot||[]).filter(i=>!i.to).length,0);b.innerHTML=`<span>${esc(lr.n)}</span><button data-a="rfit">Fit TV to it</button><button data-a="ren">Rename</button><button data-a="rloot">${lt.length?`Loot here (${n} item${n===1?'':'s'})`:'Add loot'}</button>${ROOMLOOT[lr.pre||baseName(lr.n)]?'<button data-a="rreroll">New random loot</button>':''}<button data-a="hidt">Hide title</button><button data-a="delr">Delete room</button>`;return}
  if(!t){b.hidden=true;return}
  b.hidden=false;const grp=t.grp?S.tokens.filter(o=>o.grp===t.grp&&!o.dead&&!o.exit):[];
  const head=`<span>${esc(t.e&&!t.h?t.e+' '+t.n:t.n)}${S.init&&S.init.on&&!t.item&&!t.trap&&!t.link&&!isObjTok(t)?` · ${moveLeft(t)} ft left`:''}</span>`,hb=`<button data-a="hid">${t.hid?'Reveal':'Hide'}</button>`;
- if(t.item||t.trap){b.innerHTML=head+'<button data-a="del">Remove</button>';return}
+ if(t.trap){b.innerHTML=head+'<button data-a="del">Remove</button>';return}
+ if(t.item){b.innerHTML=head+hb+'<button data-a="del">Remove</button>';return}
  if(t.link){b.innerHTML=head+hb+'<button data-a="del">Remove</button>';return}
  if(isFireTok(t)){b.innerHTML=head+hb+'<button data-a="douse">Put it out</button><button data-a="del">Remove</button>';return}
  if(isObjTok(t)){b.innerHTML=head+hb+'<button data-a="del">Remove</button>';return}
@@ -2018,6 +2038,7 @@ $('#selbar').addEventListener('click',e=>{const a0=e.target.dataset.a;if(!a0)ret
  if(a0==='dfound'){undoPush();S.cells[selDoor].found=true;changed();toast('Players can see this door now');return}
  if(a0==='decosave'){const c=S.cells[selDeco];if(c){undoPush();const nt=$('#deconote').value.trim().slice(0,600);if(nt)c.note=nt;else delete c.note;const hl=$('#decoloot').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,10);if(hl.length)c.hl=hl;else delete c.hl;document.activeElement&&document.activeElement.blur();changed();toast('Saved. Players see it when a hero taps it.')}return}
  if(a0==='decodel'){const c=S.cells[selDeco];if(c){undoPush();delete c.d;delete c.note;delete c.hl;selDeco=null;changed()}return}
+ if(a0==='rfit'){const r=S.rooms.find(o=>o.id===selLabel);if(r)fitRoom(r);return}
  if(a0==='ren')return editLabel(selLabel);
  if(a0==='hidt')return hideTitle(selLabel);
  if(a0==='delr'){const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure? Click again';return}return delRoom(selLabel)}
@@ -2301,7 +2322,8 @@ $('#dadv').addEventListener('click',()=>dmRoll($('#dexp').value||'d20','adv'));
 $('#ddis').addEventListener('click',()=>dmRoll($('#dexp').value||'d20','dis'));
 $('#mapimg').addEventListener('change',async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;toast('Preparing the picture…');try{const r=await uploadImg(f,CAP.assets?2400:1600,false);mapPic={...r,sq:Math.max(6,Math.min(60,Math.round(r.w/70)))};setTool('mapimg')}catch(err){toast('That picture could not be read')}});
 $('#undo').addEventListener('click',undo);
-$('#stabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)});
+$('#stabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=document.querySelector('aside'),narrow=matchMedia('(max-width:900px)').matches;if(narrow&&a.classList.contains('open')&&b.getAttribute('aria-pressed')==='true'){a.classList.remove('open');return}setTab(b.dataset.t);if(narrow){a.classList.add('open');a.scrollTop=0}});
+$('#stage').addEventListener('pointerdown',()=>{if(matchMedia('(max-width:900px)').matches)document.querySelector('aside').classList.remove('open')});
 {let t0='play';try{t0=localStorage.getItem('dmtable-tab')||'play'}catch(e){}setTab(t0)}
 $('#helpbtn').addEventListener('click',()=>{$('#help').hidden=false;$('#helpx').focus()});
 $('#helpx').addEventListener('click',()=>{$('#help').hidden=true});
@@ -2360,7 +2382,7 @@ dm.addEventListener('pointerdown',e=>{
  else if(['wall','floor','erase','draw'].includes(tool)){undoPush();drag={k:'paint',last:p,id:tool==='draw'?S.nid++:0};brushAt(p.x,p.y)}
  else if(tool==='door')toggleDoor(p.x,p.y);
  else if(tool==='break')breakAt(p.x,p.y);
- else if(tool==='token'&&pending){addToken(pending,p.x,p.y);if(!e.shiftKey)setTool('select')}
+ else if(tool==='token'&&pending){addToken(pending,p.x,p.y);if(!e.shiftKey&&!placeMore)setTool('select')}
  else if(tool==='stamp'&&ghost){stamp(ghost.m,p.x-(ghost.m.w>>1),p.y-(ghost.m.h>>1),ghost.n);if(ghost.src.cave){let b=mat(ghost.src);for(let i=0;i<(ghost.rot||0)%4;i++)b=rotMat(b);ghost.base=b;ghostBuild()}if(!e.shiftKey)setTool('select')}
  else if(tool==='breath'&&breathTok){const t=S.tokens.find(t=>t.id===breathTok);if(t){const b=aimFrom(t,p.x,p.y);if(b.shape!=='aura')t.dir=b.ang;t.breath=b;sel=t.id;logAoe(t);afterAoe(t);changed()}setTool('select')}
  else if(tool==='target'&&atkPend){const att=S.tokens.find(o=>o.id===atkPend.id),tg=hitTok(p.x,p.y);if(!att){setTool('select')}else if(!tg||(tg===att&&!atkPend.list.some(a=>a.heal))||tg.item)toast(atkPend.list.some(a=>a.heal)?'Click who to heal':'Click the hero or creature being attacked');else{doAttack(att,atkPend.list,tg);setTool('select')}}
@@ -2369,7 +2391,7 @@ dm.addEventListener('pointerdown',e=>{
  else if(tool==='secret')applySecret(p.x,p.y);
  else if(tool==='send'&&sendIds){const ids=sendIds,sh=sendShow;if(recId){recordStep({k:'march',ids,to:[p.x,p.y],show:sh});const sc=curScene();if(sc){for(const st of sc.steps)if(st.k==='show')st.ids=st.ids.filter(id=>!ids.includes(id));sc.steps=sc.steps.filter(st=>st.k!=='show'||st.ids.length);renderScenes()}}else{const n=marchTo(ids,p.x,p.y,sh);if(n)toast(`${n>1?n+' creatures':'It'} ${sh?'charge':'move'} toward that spot`)}setTool('select')}
  else if(tool==='army'&&armySpec){makeArmy(armySpec,armyN(),p.x,p.y);setTool('select')}
- else if(tool==='keydrop'&&keyDrop){if(!passCell(p.x,p.y))toast('Click a floor square');else{undoPush();spawnItem(keyDrop,p.x,p.y);changed();toast(`The ${keyDrop} lies here`);setTool('select')}}
+ else if(tool==='keydrop'&&keyDrop){if(!passCell(p.x,p.y))toast('Click a floor square');else{undoPush();spawnItem(keyDrop,p.x,p.y);changed();toast(`${keyDrop} placed`);if(!placeMore)setTool('select')}}
  else if(tool==='ruler')drag={k:'ruler',a:{x:p.mx/cam.z+cam.x,y:p.my/cam.z+cam.y}};
  else if(tool==='pen'){undoPush();S.draw=S.draw||[];if(S.draw.length>=300)S.draw.shift();const st={c:penCol,p:[[+(p.mx/cam.z+cam.x).toFixed(2),+(p.my/cam.z+cam.y).toFixed(2)]]};S.draw.push(st);drag={k:'pen',st};changed()}
  else if(tool==='ping')fx('ping',{x:p.mx/cam.z+cam.x,y:p.my/cam.z+cam.y});
@@ -2815,7 +2837,7 @@ function fxBrush(x,y){if(!drag||drag.k!=='fx')return;const b=+$('#brush').value,
 if(!IS_TV){
 $('#fxk').addEventListener('click',e=>{const b=e.target.closest('[data-fx]');if(!b)return;fxKind=b.dataset.fx;setTool('fxp')});
 $('#seck').addEventListener('click',e=>{const b=e.target.closest('[data-sk]');if(!b)return;secKind=b.dataset.sk;setTool('secret')});
-$('#hint').addEventListener('click',e=>{const sk=e.target.dataset.sk;if(sk){secKind=sk;renderSecUI();$('#hint').innerHTML=hintFor()}const fk=e.target.dataset.fk;if(fk){fxKind=fk;renderFxUI();$('#hint').innerHTML=hintFor()}});
+$('#hint').addEventListener('click',e=>{if(e.target.dataset.hdone){setTool('select');return}if(e.target===e.currentTarget||e.target.tagName==='B'||e.target.classList.contains('hd'))e.currentTarget.classList.toggle('open');const sk=e.target.dataset.sk;if(sk){secKind=sk;renderSecUI();$('#hint').innerHTML=hintFor()}const fk=e.target.dataset.fk;if(fk){fxKind=fk;renderFxUI();$('#hint').innerHTML=hintFor()}});
 $('#wx').addEventListener('change',e=>{const v=e.target.value;if(recId){recordStep({k:'wx',v});e.target.value=S.wx||'';return}S.wx=v;changed();toast(v?WX[v]+' on the TV':'The weather clears')});
 $('#sky').addEventListener('change',e=>{const v=e.target.value;if(recId){recordStep({k:'sky',v});e.target.value=S.sky||'';return}S.sky=v;changed();toast(SKY[v])});
 $('#quake').addEventListener('click',()=>{if(recId)return recordStep({k:'quake'});fx('ev',{k:'quake'})});
@@ -3030,6 +3052,17 @@ if(!IS_TV){
  $('#comaps').addEventListener('click',async e=>{const b=e.target.closest('[data-ca]');const li=e.target.closest('[data-cm]');const g=CAP.tmgame;if(!b||!li||!g)return;const m=coMaps.find(x=>x.id===li.dataset.cm);if(!m)return;
   if(b.dataset.ca==='take'){let st;try{st=unpackMap(m.j)}catch(err){return toast('That map could not be read')}const id='m'+Date.now(),a=mapsGet();a.push({id,n:`${m.n} (from ${m.by||'co-DM'})`});mapsSet(a);if(!saveMapState(id,st))return;renderMaps();toast(`Added ${m.n}. Open it under Maps.`);g.dropMap(m.id).catch(()=>{})}
   if(b.dataset.ca==='drop')g.dropMap(m.id).catch(()=>{})})}
+/* ---------- tablet comfort ---------- */
+let cardMin=matchMedia('(pointer:coarse)').matches,placeMore=false;
+const ITEMISH=new Set(['💰','🪙','💎','👑','🗝️','📜','🧪','🗡️','🛡️','🏹','📕','💍','🪄','👝','⚔️','🔮']);
+function cardDeco(){if(card.hidden)return;const ch=card.querySelector('.ch');if(!ch)return;let b=ch.querySelector('.cmin');if(!b){b=document.createElement('button');b.className='cmin';b.dataset.cmin='1';const x=ch.querySelector('[data-c=close]');ch.insertBefore(b,x||null)}b.textContent=cardMin?'▢':'–';b.setAttribute('aria-label',cardMin?'Show the whole card':'Shrink the card');card.classList.toggle('min',cardMin)}
+card.addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.cmin){e.stopPropagation();cardMin=!cardMin;cardDeco()}},true);
+new MutationObserver(()=>cardDeco()).observe(card,{childList:true});
+$('#hint').addEventListener('click',e=>{if(e.target.dataset&&e.target.dataset.more){placeMore=!placeMore;e.target.setAttribute('aria-pressed',String(placeMore))}});
+if(!IS_TV){$('#itembtn').addEventListener('click',()=>{const n=$('#itemn').value.trim().slice(0,60);if(!n)return toast('Type the item first, like Potion of healing');keyDrop=n;setTool('keydrop');keyDrop=n;$('#hint').innerHTML=hintFor();toast('Now tap the map where it goes')});
+ $('#itemn').addEventListener('focus',()=>{const dl=$('#lootlist');if(!dl.options.length)dl.innerHTML=[...WPN(),'Shield','Leather armor','Chain shirt','Chain mail','Plate armor','Potion of healing','Potion of greater healing','Spell scroll','Rope (50 ft)','Torch','Rations (5 days)','Thieves\' tools','Iron key','Old map','Sealed letter','Silver ring worth 25 gp','Gem worth 50 gp','Holy water','Antitoxin','50 gp'].map(x=>`<option value="${esc(x)}">`).join('')});
+ $('#itemn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#itembtn').click()}})}
+document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>{if(!e.target.closest('canvas'))e.preventDefault()},{passive:false});
 /* ---------- boot ---------- */
 function starter(){
  S=blank();

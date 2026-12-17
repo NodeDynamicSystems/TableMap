@@ -24,7 +24,7 @@ const swaps = [
 ];
 for (const [a, b] of swaps) { if (!body.includes(a)) throw new Error('text not found: ' + a); body = body.split(a).join(b); }
 const doc = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
-  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">\n' +
   '<link rel="manifest" href="manifest.webmanifest">\n<meta name="theme-color" content="#141118">\n' +
   '<link rel="icon" href="icon-192.png">\n<link rel="apple-touch-icon" href="icon-192.png">\n' +
   '<meta name="apple-mobile-web-app-capable" content="yes">\n<meta name="mobile-web-app-capable" content="yes">\n' +
