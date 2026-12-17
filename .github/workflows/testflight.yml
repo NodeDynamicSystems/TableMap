@@ -1,13 +1,15 @@
-# Builds the iOS app and uploads it to TestFlight.
-# Runs when you push to main, or by hand from the Actions tab (Run workflow).
+# Builds the iOS app and uploads it to TestFlight. Same setup as DAXMobile:
+# Intel Mac runners (Apple Silicon ones are often unavailable), an unsigned archive,
+# and Apple's cloud-managed certificate signs the app during upload.
 #
-# Repository secrets it needs (Settings > Secrets and variables > Actions):
-#   APPLE_TEAM_ID     your 10-character Apple Developer Team ID
-#   ASC_KEY_ID        App Store Connect API key ID
-#   ASC_ISSUER_ID     App Store Connect API issuer ID
-#   ASC_KEY_P8        the whole text of the AuthKey_XXXXXXXXXX.p8 file
+# Runs on pushes to main, by hand (Actions > TestFlight > Run workflow), and on the
+# 1st of every month so the TestFlight install never expires.
+#
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   the App Store Connect API key (same as DAXMobile)
 # Optional:
 #   FIREBASE_CONFIG   Firebase web config as JSON, for online games with invite codes
+#   Variable TEAM_ID  only if your Apple Team ID ever changes (defaults to G6XHF7J23T)
 name: TestFlight
 
 on:
@@ -15,17 +17,19 @@ on:
   push:
     branches: [main]
     paths-ignore: ['**.md']
+  schedule:
+    - cron: "23 9 1 * *"
 
 concurrency:
   group: testflight
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      TEAM_ID: ${{ vars.TEAM_ID || 'G6XHF7J23T' }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
     steps:
@@ -41,9 +45,11 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           missing=""
-          for v in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID; do [ -z "${!v}" ] && missing="$missing $v"; done
+          [ -z "$ASC_KEY_ID" ] && missing="$missing ASC_KEY_ID"
+          [ -z "$ASC_ISSUER_ID" ] && missing="$missing ASC_ISSUER_ID"
           [ -z "$ASC_KEY_P8" ] && missing="$missing ASC_KEY_P8"
-          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+          if [ -n "$missing" ]; then echo "::error::Add these repository secrets:$missing"; exit 1; fi
+          xcodebuild -version
 
       - name: Install
         run: npm ci
@@ -56,55 +62,73 @@ jobs:
       - name: Copy it into the iOS project
         run: npx cap sync ios
 
-      - name: App Store Connect key
+      - name: Install App Store Connect API key
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
-          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8"
           echo "ASC_KEY_PATH=$RUNNER_TEMP/keys/AuthKey_${ASC_KEY_ID}.p8" >> "$GITHUB_ENV"
 
-      - name: Archive
+      - name: Archive (unsigned; signing happens at export)
         run: |
+          set -o pipefail
+          mkdir -p build
           VERSION=$(node -p "require('./package.json').version")
-          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
             -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -archivePath build/App.xcarchive \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            CODE_SIGN_STYLE=Automatic \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION="$VERSION" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            archive | tail -n 80
-          test -d "$RUNNER_TEMP/App.xcarchive"
+            | tee build/archive.log | grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" || true
+          grep -q "ARCHIVE SUCCEEDED" build/archive.log
 
-      - name: Upload to TestFlight
+      - name: Export and upload to TestFlight
         run: |
-          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          cat > build/ExportOptions.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
+          <plist version="1.0">
+          <dict>
             <key>method</key><string>app-store-connect</string>
             <key>destination</key><string>upload</string>
-            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingStyle</key><string>automatic</string>
-            <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>
-          </dict></plist>
-          PLIST
+          </dict>
+          </plist>
+          EOF
           xcodebuild -exportArchive \
-            -archivePath "$RUNNER_TEMP/App.xcarchive" \
-            -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
-            -exportPath "$RUNNER_TEMP/export" \
+            -archivePath build/App.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/export \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$ASC_KEY_PATH" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          echo "Uploaded build ${{ github.run_number }}. It shows up in TestFlight after Apple finishes processing (usually 5 to 30 minutes)."
+          echo "Uploaded build ${{ github.run_number }}. Apple processes it in about 5 to 30 minutes."
 
       - name: Remove the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: testflight-logs
+          path: |
+            build/archive.log
+            build/export/*.log
+          if-no-files-found: ignore

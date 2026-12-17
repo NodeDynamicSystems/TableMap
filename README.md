@@ -32,17 +32,11 @@ On a Mac with Xcode: `npm run ios` then `npm run open`, and press Run.
 
 ## TestFlight from GitHub
 
-Every push to `main` (or **Actions > TestFlight > Run workflow**) builds the app on a Mac in GitHub and uploads it to TestFlight. It needs these repository secrets under **Settings > Secrets and variables > Actions**:
+Every push to `main`, the 1st of every month, or **Actions > TestFlight > Run workflow** builds the app on one of GitHub's Intel Macs and uploads it to TestFlight. Apple signs it during the upload, the same way as DAXMobile.
 
-| Secret | Where to get it |
-|---|---|
-| `APPLE_TEAM_ID` | developer.apple.com > Account > Membership details > Team ID |
-| `ASC_KEY_ID` | App Store Connect > Users and Access > Integrations > App Store Connect API > Team Keys. Make a key with the **Admin** role. This is its Key ID. |
-| `ASC_ISSUER_ID` | Shown above the keys list on that same page. |
-| `ASC_KEY_P8` | Download the key's `.p8` file, open it in a text editor and paste the whole text. |
-| `FIREBASE_CONFIG` (optional) | The Firebase web config as JSON, for invite codes. You can put it in `src/config.js` instead. |
+It needs the same three App Store Connect secrets DAXMobile uses, added to this repo under **Settings > Secrets and variables > Actions**: `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY_P8`. The Team ID (G6XHF7J23T) is already in the workflow. Optional: `FIREBASE_CONFIG` holds the Firebase web config as JSON, for invite codes.
 
-The app's bundle ID is `com.nodedynamicsystems.tablemap`. Create an app with that bundle ID in App Store Connect (My Apps > + > New App) before the first upload. Each run uses the GitHub run number as the build number.
+The bundle ID is `com.nodedynamicsystems.tablemap`. The app record has to exist in App Store Connect before the first upload. Each run uses the GitHub run number as the build number.
 
 ## Online games (invite codes)
 
