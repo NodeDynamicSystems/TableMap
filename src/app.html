@@ -1947,7 +1947,7 @@ function draw(cv,mode){
    if(drag&&drag.k==='rect'){const a=drag.a,bx=Math.min(a.x,hover.x),by=Math.min(a.y,hover.y),bw=Math.abs(a.x-hover.x)+1,bh=Math.abs(a.y-hover.y)+1;
     const col=tool==='reveal'?'232,185,35':tool==='hide'?'226,74,74':'63,208,182';c.fillStyle=`rgba(${col},.18)`;c.strokeStyle=`rgb(${col})`;c.lineWidth=2;c.fillRect(SX(bx),SY(by),bw*z,bh*z);c.strokeRect(SX(bx),SY(by),bw*z,bh*z);
     c.fillStyle='#fff';c.fillText(`${bw} × ${bh}`,SX(bx)+4,SY(by+bh)+16)}
-   else if(tool==='stamp'&&ghost){const gx=hover.x-(ghost.m.w>>1),gy=hover.y-(ghost.m.h>>1);c.globalAlpha=.6;for(const k in ghost.m.cells){const[x,y]=P(k);cell(c,ghost.m.cells[k],x+gx,y+gy,SX(x+gx),SY(y+gy),z)}c.globalAlpha=1;c.strokeStyle='#3fd0b6';c.lineWidth=2;c.strokeRect(SX(gx),SY(gy),ghost.m.w*z,ghost.m.h*z)}
+   else if(tool==='stamp'&&ghost){const gx=ghost.at?ghost.at.x:hover.x-(ghost.m.w>>1),gy=ghost.at?ghost.at.y:hover.y-(ghost.m.h>>1);c.globalAlpha=.6;for(const k in ghost.m.cells){const[x,y]=P(k);cell(c,ghost.m.cells[k],x+gx,y+gy,SX(x+gx),SY(y+gy),z)}c.globalAlpha=1;c.strokeStyle='#3fd0b6';c.lineWidth=2;c.strokeRect(SX(gx),SY(gy),ghost.m.w*z,ghost.m.h*z)}
    else if(tool==='token'&&pending){const s=$('#size').value==='auto'?pending.s:+$('#size').value,off=Math.floor((s-1)/2);GA=.6;let ok=false;try{ok=drawSpec(c,pending,SX(hover.x-off)+s*z/2,SY(hover.y-off)+s*z/2,s*z,T)}catch(e){}GA=1;if(!ok)drawToken(c,{...pending,s},SX(hover.x-off),SY(hover.y-off),z,.55,1)}
    if(tool==='mapimg'&&mapPic){const W2=Math.round(mapPic.sq),H2=Math.max(2,Math.round(W2*mapPic.h/mapPic.w)),im=img(mapPic.url);c.save();c.globalAlpha=.7;if(im)c.drawImage(im,SX(hover.x),SY(hover.y),W2*z,H2*z);c.restore();c.strokeStyle='#3fd0b6';c.lineWidth=2;c.strokeRect(SX(hover.x),SY(hover.y),W2*z,H2*z)}
    if(selDoor){const[dx,dy]=P(selDoor);c.strokeStyle='#3fd0b6';c.lineWidth=2.5;c.strokeRect(SX(dx)-1,SY(dy)-1,z+2,z+2)}
@@ -1991,7 +1991,8 @@ function hintFor(){
   return`<b>${esc(t.n)}</b>${o.name?' · '+esc(o.name):''} · ${o.shape==='aura'?'Click the map to set it off.':ln?'Click the direction to aim.':'Click where it lands.'} Esc cancels.<br>`+SHAPES.map(([k,n])=>`<button data-sh="${k}" aria-pressed="${o.shape===k}">${n}</button>`).join('')+
   `<select id="aimsize" aria-label="Size">${sizes.map(f=>`<option value="${f}"${f===ft?' selected':''}>${f} ft</option>`).join('')}</select><select id="aimtype" aria-label="Damage type">${Object.keys(BR).map(k=>`<option value="${k}"${k===o.type?' selected':''}>${cap(BR[k].w)}</option>`).join('')}</select>`}}
  if(tool==='token'&&pending)return`<b>${esc(pending.n)}</b> · Tap the map to place one. <button data-more="1" aria-pressed="${placeMore}">Place several</button>`;
- if(tool==='stamp'&&ghost)return`<b>${esc(ghost.n)}</b> (${ghost.m.w} × ${ghost.m.h}) · Click the map to drop it. Hold Shift for several. <button id="rot">Rotate (Q)</button><button id="smaller">Smaller (−)</button><button id="bigger">Bigger (+)</button>`;
+ if(tool==='stamp'&&ghost){const L=ROOMLOOT[baseName(ghost.n)],lo=ghost.loot||(L?'auto':'none');
+  return`<b>${esc(ghost.n)}</b> (${ghost.m.w} × ${ghost.m.h}) · ${ghost.at?'Drag it to move. Tap it, or press Place room, to build it.':'Tap the map where it goes. Nothing is built until you place it.'}<br><button id="rot">Rotate (Q)</button><button id="smaller">Smaller</button><button id="bigger">Bigger</button><button id="gwide">Wider</button><button id="gnarrow">Narrower</button><button id="gtall">Taller</button><button id="gshort">Shorter</button> <select id="gloot" aria-label="Loot in this room"><option value="auto"${lo==='auto'?' selected':''}>${L?'Random loot':'No loot table'}</option><option value="none"${lo==='none'?' selected':''}>No loot</option><option value="pick"${lo==='pick'?' selected':''}>Choose the loot…</option></select>${lo==='pick'?`<input id="glootin" list="lootlist" value="${esc(ghost.items||'')}" placeholder="Longsword, 30 gp, Potion of healing" aria-label="Loot, separated by commas" style="min-width:220px">${L?'<button id="greroll">Roll random</button>':''}`:''}${ghost.at?' <button id="gplace" class="hdone">Place room</button>':''}`}
  const t=TOOLS.find(t=>t.id===tool)||TOOLS[0];return`<b>${t.n}</b> <span class="hd">· ${t.h}</span>`;
 }
 function setTool(id){
@@ -2259,7 +2260,9 @@ $('#hint').addEventListener('click',e=>{const cn=e.target.dataset.cn;if(cn){call
  if(e.target.id==='justroll'&&atkPend){const t=S.tokens.find(o=>o.id===atkPend.id);if(t){for(const a of atkPend.list){const n=1+Math.floor(Math.random()*20);sel=t.id;logC(`<b>${esc(a.n)}</b>: <b>${n+a.b}</b> to hit (rolled ${n})${n===20?' <b>Critical!</b>':''}${a.dm?' · '+dmgText(a.dm,n===20)+' damage':''}`)}fx('atk',{id:t.id,rgb:'255,255,255'})}setTool('select')}});
 $('#hint').addEventListener('click',e=>{const pc=e.target.dataset.pc;if(pc){penCol=pc;$('#hint').innerHTML=hintFor()}if(e.target.id==='penclear'){undoPush();S.draw=[];changed();toast('Drawing cleared')}});
 $('#hint').addEventListener('change',e=>{if(e.target.id==='mpw'&&mapPic){mapPic.sq=Math.max(2,Math.min(200,+e.target.value||mapPic.sq))}if(e.target.id==='aimsize')aimOpt.len=+e.target.value/5;if(e.target.id==='aimtype')aimOpt.type=e.target.value});
-$('#hint').addEventListener('click',e=>{const id=e.target.id;if(id==='rot')rotGhost();if(id==='smaller')sizeGhost(-2);if(id==='bigger')sizeGhost(2);if(id)$('#hint').innerHTML=hintFor()});
+$('#hint').addEventListener('click',e=>{const id=e.target.id;if(id==='gplace')return placeGhost(false);if(id==='greroll'&&ghost){const L=ROOMLOOT[baseName(ghost.n)];if(L)ghost.items=L.f().join(', ')}if(id==='rot')rotGhost();if(id==='smaller')sizeGhost(-2);if(id==='bigger')sizeGhost(2);if(id==='gwide')sizeGhostWH(1,0);if(id==='gnarrow')sizeGhostWH(-1,0);if(id==='gtall')sizeGhostWH(0,1);if(id==='gshort')sizeGhostWH(0,-1);if(id&&!['glootin','gloot'].includes(id))$('#hint').innerHTML=hintFor()});
+$('#hint').addEventListener('change',e=>{if(!ghost)return;if(e.target.id==='gloot'){ghost.loot=e.target.value;if(ghost.loot==='pick'&&!ghost.items){const L=ROOMLOOT[baseName(ghost.n)];ghost.items=L?L.f().join(', '):''}$('#hint').innerHTML=hintFor();const i=$('#glootin');if(i)i.focus()}if(e.target.id==='glootin')ghost.items=e.target.value});
+$('#hint').addEventListener('input',e=>{if(ghost&&e.target.id==='glootin')ghost.items=e.target.value});
 $('#tools').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t)});
 $('#styles').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;curStyle=b.dataset.s;document.querySelectorAll('#styles .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));if(!['room','cave','floor','wall'].includes(tool))setTool('room')});
 const cap=w=>w.charAt(0).toUpperCase()+w.slice(1);
@@ -2372,7 +2375,7 @@ dm.addEventListener('pointerdown',e=>{
  if(e.button!==0)return;
  if(e.altKey){fx('ping',{x:p.mx/cam.z+cam.x,y:p.my/cam.z+cam.y});return}
  const hit=hitTok(p.x,p.y);
- if(hit&&(tool==='token'||tool==='stamp'))setTool('select');
+ if(hit&&tool==='token')setTool('select');
  const selT=sel&&S.tokens.find(o=>o.id===sel);
  if(tool==='select'&&hit&&(hit.trap||hit.item)&&selT&&!selT.trap&&!selT.item&&!selT.dead&&hit!==selT){drag={...pan,click:{id:selT.id,x:p.x,y:p.y}}}
  else if(tool==='select'){const lab=labelAt(p.mx,p.my);lockMode=false;selDeco=null;
@@ -2383,7 +2386,7 @@ dm.addEventListener('pointerdown',e=>{
  else if(tool==='door')toggleDoor(p.x,p.y);
  else if(tool==='break')breakAt(p.x,p.y);
  else if(tool==='token'&&pending){addToken(pending,p.x,p.y);if(!e.shiftKey&&!placeMore)setTool('select')}
- else if(tool==='stamp'&&ghost){stamp(ghost.m,p.x-(ghost.m.w>>1),p.y-(ghost.m.h>>1),ghost.n);if(ghost.src.cave){let b=mat(ghost.src);for(let i=0;i<(ghost.rot||0)%4;i++)b=rotMat(b);ghost.base=b;ghostBuild()}if(!e.shiftKey)setTool('select')}
+ else if(tool==='stamp'&&ghost){const a=ghost.at;if(a&&p.x>=a.x&&p.x<a.x+ghost.m.w&&p.y>=a.y&&p.y<a.y+ghost.m.h){drag={k:'ghost',ox:p.x-a.x,oy:p.y-a.y,moved:false,shift:e.shiftKey}}else{ghost.at={x:p.x-(ghost.m.w>>1),y:p.y-(ghost.m.h>>1)};$('#hint').innerHTML=hintFor()}}
  else if(tool==='breath'&&breathTok){const t=S.tokens.find(t=>t.id===breathTok);if(t){const b=aimFrom(t,p.x,p.y);if(b.shape!=='aura')t.dir=b.ang;t.breath=b;sel=t.id;logAoe(t);afterAoe(t);changed()}setTool('select')}
  else if(tool==='target'&&atkPend){const att=S.tokens.find(o=>o.id===atkPend.id),tg=hitTok(p.x,p.y);if(!att){setTool('select')}else if(!tg||(tg===att&&!atkPend.list.some(a=>a.heal))||tg.item)toast(atkPend.list.some(a=>a.heal)?'Click who to heal':'Click the hero or creature being attacked');else{doAttack(att,atkPend.list,tg);setTool('select')}}
  else if(tool==='call'&&callSrc){const t=S.tokens.find(o=>o.id===callSrc);if(t)reinforce(t,callN,p.x,p.y);setTool('select')}
@@ -2406,6 +2409,7 @@ dm.addEventListener('pointermove',e=>{
  else if(drag.k==='tok'){const nx=p.x-drag.dx,ny=p.y-drag.dy;if(nx!==drag.t.x||ny!==drag.t.y){drag.t.dir=Math.atan2(ny-drag.t.y,nx-drag.t.x);drag.t.x=nx;drag.t.y=ny;drag.moved=true;changed()}}
  else if(drag.k==='paint'){line(drag.last,p,brushAt);drag.last=p}
  else if(drag.k==='fx'){line(drag.last,p,fxBrush);drag.last=p}
+ else if(drag.k==='ghost'&&ghost){const nx=p.x-drag.ox,ny=p.y-drag.oy;if(nx!==ghost.at.x||ny!==ghost.at.y){ghost.at={x:nx,y:ny};drag.moved=true}}
  else if(drag.k==='ruler')ruler={a:drag.a,b:{x:p.mx/cam.z+cam.x,y:p.my/cam.z+cam.y}};
  else if(drag.k==='pen'){const q=[+(p.mx/cam.z+cam.x).toFixed(2),+(p.my/cam.z+cam.y).toFixed(2)],l=drag.st.p[drag.st.p.length-1];if(Math.hypot(q[0]-l[0],q[1]-l[1])>.2&&drag.st.p.length<500){drag.st.p.push(q);changed()}}
  else if(drag.k==='label'){drag.r.lx=drag.lx+(p.mx-drag.mx)/cam.z;drag.r.ly=drag.ly+(p.my-drag.my)/cam.z;drag.moved=true;changed()}
@@ -2423,6 +2427,7 @@ function endDrag(){
   else{undoPush();for(const k of single?flood(p.x,p.y):rectKeys(x0,y0,x1,y1))delete S.fog[k];changed()}
  }
  if(drag.k==='paint'&&drag.id)finishRoom(drag.id);
+ if(drag.k==='ghost'){const mv=drag.moved,sh=drag.shift;drag=null;if(!mv)placeGhost(sh);setCursor();return}
  if(drag.k==='fx'){const cs=[...drag.cells.values()];drag=null;makeEffect(fxKind,cs);setCursor();return}
  if((drag.k==='tok'||drag.k==='label')&&!drag.moved)U.pop();
  if(drag.k==='tok'&&drag.moved)checkTrapAt(drag.t);
@@ -2447,7 +2452,7 @@ addEventListener('keydown',e=>{
  if((e.key==='Delete'||e.key==='Backspace')&&selLabel){e.preventDefault();hideTitle(selLabel);return}
  if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();undoPush();S.tokens=S.tokens.filter(t=>t.id!==sel);sel=null;changed();return}
  if(e.key.toLowerCase()==='z'&&hover){const k=K(hover.x,hover.y),c=S.cells[k],r=c&&S.rooms.find(r=>r.id===c.r);if(r){fitRoom(r);return}}
- if(tool==='stamp'&&ghost){const k=e.key.toLowerCase();if(k==='q'){rotGhost();$('#hint').innerHTML=hintFor();return}if(k==='-'||k==='_'||k==='['){sizeGhost(-2);return}if(k==='='||k==='+'||k===']'){sizeGhost(2);return}}
+ if(tool==='stamp'&&ghost){const k=e.key.toLowerCase();if(e.key==='Enter'&&ghost.at){e.preventDefault();placeGhost(e.shiftKey);return}if(ghost.at&&e.key.startsWith('Arrow')){e.preventDefault();ghost.at={x:ghost.at.x+(e.key==='ArrowLeft'?-1:e.key==='ArrowRight'?1:0),y:ghost.at.y+(e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0)};return}if(k==='q'){rotGhost();$('#hint').innerHTML=hintFor();return}if(k==='-'||k==='_'||k==='['){sizeGhost(-2);return}if(k==='='||k==='+'||k===']'){sizeGhost(2);return}}
  const t=TOOLS.find(t=>t.k===e.key.toLowerCase());if(t)setTool(t.id);
 });
 addEventListener('keyup',e=>{if(e.key===' ')space=false});
@@ -2763,7 +2768,7 @@ function roomSpot(r){const taken=new Set(S.tokens.map(o=>K(o.x,o.y))),cand=roomF
  const L=nearWall.length?nearWall:cand;return L.length?L[Math.floor(Math.random()*L.length)]:[r.x+1,r.y+1]}
 function spawnChest(r,e,n,items,at){const[x,y]=at||roomSpot(r);const t={id:S.nid++,e,n,s:1,item:true,loot:items.map(n=>({n})),x,y,hid:false,enter:0,room:r.id};S.tokens.push(t);return t}
 function roomLoot(r){return S.tokens.filter(o=>o.item&&o.x>=r.x&&o.x<r.x+r.w&&o.y>=r.y&&o.y<r.y+r.h)}
-function roomLootGen(r){const L=ROOMLOOT[baseName(r.n)];if(!L)return;r.pre=baseName(r.n);try{spawnChest(r,L.e,L.n,L.f())}catch(e){}}
+function roomLootGen(r){const L=ROOMLOOT[baseName(r.n)];if(L)r.pre=baseName(r.n);if(stampLoot==='none')return;if(Array.isArray(stampLoot)){if(stampLoot.length)spawnChest(r,L?L.e:'📦',L?L.n:'Chest',stampLoot);return}if(!L)return;try{spawnChest(r,L.e,L.n,L.f())}catch(e){}}
 
 /* ---------- player interactions on the TV ---------- */
 function tvAsk(title,body,btns){let el=$('#tvask');if(!el){el=document.createElement('div');el.id='tvask';el.setAttribute('role','dialog');(IS_TV?$('#tvwrap'):document.body).appendChild(el)}
@@ -3063,6 +3068,14 @@ if(!IS_TV){$('#itembtn').addEventListener('click',()=>{const n=$('#itemn').value
  $('#itemn').addEventListener('focus',()=>{const dl=$('#lootlist');if(!dl.options.length)dl.innerHTML=[...WPN(),'Shield','Leather armor','Chain shirt','Chain mail','Plate armor','Potion of healing','Potion of greater healing','Spell scroll','Rope (50 ft)','Torch','Rations (5 days)','Thieves\' tools','Iron key','Old map','Sealed letter','Silver ring worth 25 gp','Gem worth 50 gp','Holy water','Antitoxin','50 gp'].map(x=>`<option value="${esc(x)}">`).join('')});
  $('#itemn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#itembtn').click()}})}
 document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('dblclick',e=>{if(!e.target.closest('canvas'))e.preventDefault()},{passive:false});
+/* ---------- staging rooms before they are built ---------- */
+let stampLoot=null;
+function sizeGhostWH(dw,dh){if(!ghost)return;const nw=ghost.base.w+(ghost.dw||0)+dw,nh=ghost.base.h+(ghost.dh||0)+dh;if(nw<3||nh<3)return toast('That\'s as small as it goes');ghost.dw=(ghost.dw||0)+dw;ghost.dh=(ghost.dh||0)+dh;ghostBuild()}
+function placeGhost(more){if(!ghost||!ghost.at)return;const L=ROOMLOOT[baseName(ghost.n)],lo=ghost.loot||(L?'auto':'none');
+ stampLoot=lo==='none'?'none':lo==='pick'?String(ghost.items||'').split(',').map(x=>x.trim().slice(0,60)).filter(Boolean).slice(0,30):null;
+ try{stamp(ghost.m,ghost.at.x,ghost.at.y,ghost.n)}finally{stampLoot=null}
+ if(ghost.src&&ghost.src.cave){let b=mat(ghost.src);for(let i=0;i<(ghost.rot||0)%4;i++)b=rotMat(b);ghost.base=b;ghostBuild()}
+ if(more||placeMore){ghost.at=null;if(ghost.loot==='pick'&&L)ghost.items=L.f().join(', ');$('#hint').innerHTML=hintFor();toast('Room built. Tap where the next one goes.')}else{setTool('select');toast('Room built')}}
 /* ---------- boot ---------- */
 function starter(){
  S=blank();
