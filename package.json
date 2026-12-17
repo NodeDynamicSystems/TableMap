@@ -1,0 +1,21 @@
+{
+  "name": "tablemap",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Table Map: a D&D battle map for the table, the TV and phones, run by a real dungeon master.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "ios": "node scripts/build.mjs && npx cap sync ios",
+    "open": "npx cap open ios",
+    "serve": "python3 -m http.server 8000 --directory www"
+  },
+  "dependencies": {
+    "@capacitor/core": "8.6.3",
+    "@capacitor/ios": "8.6.3",
+    "firebase": "13.4.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.6.3",
+    "esbuild": "0.28.2"
+  }
+}

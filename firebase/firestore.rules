@@ -1,0 +1,50 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    // One document per game. The document id is the 6-character invite code.
+    match /games/{code} {
+      function game() { return get(/databases/$(database)/documents/games/$(code)).data; }
+      function isDM() { return signedIn() && game().dm == request.auth.uid; }
+      function isMember() { return signedIn() && (isDM() || exists(/databases/$(database)/documents/games/$(code)/members/$(request.auth.uid))); }
+
+      // Anyone signed in can look up a code (that is how joining works).
+      allow get: if signedIn();
+      allow list: if false;
+      // Hosting: you can only create a game that names yourself as the DM.
+      allow create: if signedIn() && request.resource.data.dm == request.auth.uid
+        && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.keys().hasOnly(['dm', 'name', 'at']);
+      allow update, delete: if isDM() && request.resource.data.dm == resource.data.dm;
+
+      // Players who joined with the code.
+      match /members/{uid} {
+        allow read: if isMember();
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/games/$(code))
+          && request.resource.data.keys().hasOnly(['name', 'role', 'at'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.role in ['player', 'table'];
+        allow delete: if request.auth.uid == uid || isDM();
+      }
+
+      // The shared map. Only the DM writes it.
+      match /live/{doc} {
+        allow read: if isMember();
+        allow write: if isDM();
+      }
+
+      // Moves, rolls, attacks, doors and effects.
+      match /events/{ev} {
+        allow read: if isMember();
+        allow create: if isMember()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.at == request.time
+          && request.resource.data.keys().hasOnly(['topic', 'data', 'at', 'uid'])
+          && (isDM() || request.resource.data.topic in ['pmove', 'phero', 'roll', 'ping', 'patk', 'pcast', 'pgo', 'pfree', 'pdoor', 'pitem', 'pturn']);
+        allow delete: if isDM();
+      }
+    }
+  }
+}

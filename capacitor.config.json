@@ -1,0 +1,9 @@
+{
+  "appId": "com.nodedynamicsystems.tablemap",
+  "appName": "Table Map",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#141118"
+  }
+}
