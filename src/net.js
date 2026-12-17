@@ -79,7 +79,7 @@
       emit: function (topic, data) { return F.addDoc(evCol, { topic: topic, data: data === undefined ? null : data, at: F.serverTimestamp(), uid: user.uid }); },
       on: function (topic, fn) { (handlers[topic] = handlers[topic] || []).push(fn); return function () { handlers[topic] = (handlers[topic] || []).filter(function (f) { return f !== fn; }); }; }
     };
-    if (isDM && cfg.storageBucket) {
+    if (isDM && cfg.storageBucket && cfg.useStorage) {
       var storage = F.getStorage(b.app);
       impl.assets = {
         upload: async function (blob) {

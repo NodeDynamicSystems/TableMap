@@ -1,15 +1,11 @@
-// Firebase settings for online games with invite codes.
-// Paste your values from Firebase console > Project settings > Your apps > Web app.
+// Firebase settings for online games with invite codes (project tablemap-88a16).
 // These values are not secret: Firebase's security comes from firebase/firestore.rules.
-// Leave it as null to play on one device only.
-window.FIREBASE_CONFIG = null;
-/* Example:
+// Set it to null to build a version that only plays on one device.
 window.FIREBASE_CONFIG = {
-  apiKey: "AIza...",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  storageBucket: "your-project.firebasestorage.app",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abcdef"
+  apiKey: "AIzaSyBI6qi8jwdBAXNrsLA-EVzyldKzWEpohdk",
+  authDomain: "tablemap-88a16.firebaseapp.com",
+  projectId: "tablemap-88a16",
+  storageBucket: "tablemap-88a16.firebasestorage.app",
+  messagingSenderId: "52323126038",
+  appId: "1:52323126038:web:359f0361b78ad15cb65e37"
 };
-*/
