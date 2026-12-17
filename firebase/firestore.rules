@@ -42,7 +42,7 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.at == request.time
           && request.resource.data.keys().hasOnly(['topic', 'data', 'at', 'uid'])
-          && (isDM() || request.resource.data.topic in ['pmove', 'phero', 'roll', 'ping', 'patk', 'pcast', 'pgo', 'pfree', 'pdoor', 'pitem', 'pturn']);
+          && (isDM() || request.resource.data.topic in ['pmove', 'phero', 'roll', 'ping', 'patk', 'pcast', 'pgo', 'pfree', 'pdoor', 'pitem', 'pturn', 'pclaim', 'pgive']);
         allow delete: if isDM();
       }
     }

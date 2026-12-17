@@ -16,6 +16,7 @@
   function setGame(g) { try { if (g) localStorage.setItem(KEY, JSON.stringify(g)); else localStorage.removeItem(KEY); } catch (e) {} }
   function reloadTo(h) { try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { location.hash = h; } location.reload(); }
   var game = getGame(), hash = location.hash;
+  window.TM_ME = { name: (game && game.name) || '' };
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 
@@ -72,7 +73,8 @@
         if (ch.type !== 'added' || seen.has(ch.doc.id)) return;
         seen.add(ch.doc.id);
         var d = ch.doc.data();
-        (handlers[d.topic] || []).forEach(function (fn) { try { fn({ topic: d.topic, data: d.data }); } catch (e) {} });
+        var data = d.data && typeof d.data === 'object' ? Object.assign({}, d.data, { _uid: d.uid }) : d.data;
+        (handlers[d.topic] || []).forEach(function (fn) { try { fn({ topic: d.topic, data: data }); } catch (e) {} });
       });
     }, function () {});
     impl.room = {
@@ -91,8 +93,9 @@
       };
     }
     if (isDM) F.onSnapshot(F.collection(db, P('members')), function (snap) {
-      var list = []; snap.forEach(function (d) { var v = d.data(); list.push((v.name || 'Player') + (v.role === 'table' ? ' (table screen)' : '')); });
-      members = list; drawBar();
+      var list = [], all = []; snap.forEach(function (d) { var v = d.data(); all.push({ uid: d.id, name: v.name || 'Player', role: v.role }); list.push((v.name || 'Player') + (v.role === 'table' ? ' (table screen)' : '')); });
+      window.TM_MEMBERS = all; window.TM_TABLES = new Set(all.filter(function (m) { return m.role === 'table'; }).map(function (m) { return m.uid; }));
+      members = list; drawBar(); try { dispatchEvent(new Event('tm-members')); } catch (e) {}
     }, function () {});
   }
 
