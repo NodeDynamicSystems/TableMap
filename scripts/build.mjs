@@ -19,7 +19,8 @@ const swaps = [
   ['Live sharing turns on when this page is opened from claude.ai.', 'Host a game to get an invite code for your players.'],
   ['Share this page with your players from its Share menu and give them permission to interact. When they open it, they get the player view', 'Players install Table Map and join with your invite code. They get the player view'],
   ['If nothing appears, ask them to share this page with you.', 'If nothing appears, check the invite code with your DM.'],
-  ['The assistant works when this page is opened on claude.ai.', 'The assistant is only available in the claude.ai version of Table Map.']
+  ['The Claude helper works when this page is opened on claude.ai.', 'The Claude helper is only in the claude.ai version of Table Map.'],
+  ['<button data-t="assist">Claude helper</button>', '']
 ];
 for (const [a, b] of swaps) { if (!body.includes(a)) throw new Error('text not found: ' + a); body = body.split(a).join(b); }
 const doc = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +

@@ -390,7 +390,7 @@ body:not(.tv) #tvask{position:fixed}
   <div class="hud"><div id="hint"></div><div id="selbar" hidden></div></div>
  </div>
  <aside>
-  <nav class="stabs" id="stabs" aria-label="Panels"><button data-t="play">Play</button><button data-t="build">Build</button><button data-t="creatures">Creatures</button><button data-t="players">Players</button><button data-t="maps">Maps</button><button data-t="assist">Assistant</button></nav>
+  <nav class="stabs" id="stabs" aria-label="Panels"><button data-t="play">Play</button><button data-t="build">Build</button><button data-t="creatures">Creatures</button><button data-t="players">Players</button><button data-t="maps">Maps</button><button data-t="assist">Claude helper</button></nav>
   <section data-tab="play">
    <h2>What the TV shows</h2>
    <canvas id="prev" aria-label="Player view preview"></canvas>
@@ -515,8 +515,8 @@ body:not(.tv) #tvask{position:fixed}
    <p>Everything saves automatically in this browser. Right-drag or hold Space to pan, scroll to zoom, Ctrl+Z to undo.</p>
   </section>
   <section data-tab="assist">
-   <h2>Assistant</h2>
-   <p>Ask for setup work in plain words while you keep running the game. It works on the map you have open.</p>
+   <h2>Claude helper</h2>
+   <p>Claude (the AI) sets things up from plain requests while you keep running the game. It works on the map you have open. For a real person helping you, use a co-DM code under Players.</p>
    <div id="alog" aria-live="polite"></div>
    <textarea id="ain" rows="3" placeholder="Hide 8 goblins in the barracks and make a scene where they charge into the throne room" aria-label="Ask the assistant"></textarea>
    <div class="row"><button class="b pri" id="asend">Ask</button><button class="b" id="astop" hidden>Stop</button><button class="b" id="aclear">Clear chat</button></div>
@@ -2793,12 +2793,12 @@ const asTools=()=>[
  {name:'end_scene',description:'Stop recording the scene.',execute:()=>{const sc=curScene();recId=null;recBar();renderScenes();return sc?{scene:sc.n,steps:sc.steps.length}:'No scene was recording'}},
  {name:'remove',description:'Remove creatures or objects by id.',inputSchema:{type:'object',properties:{ids:{type:'array',items:{type:'number'}}},required:['ids']},execute:i=>{const ids=new Set((i.ids||[]).map(Number));undoPush();S.tokens=S.tokens.filter(t=>!ids.has(t.id));changed();return'ok'}}];
 function astRender(){const el=$('#alog');if(!el)return;el.innerHTML=AST.turns.map(t=>`<div class="am ${t.role}">${esc(t.content)}</div>`).join('')+(AST.busy?`<div class="am assistant"><i>${esc(AST.status||'Thinking…')}</i></div>`:'');el.scrollTop=el.scrollHeight;$('#asend').disabled=AST.busy;$('#astop').hidden=!AST.busy}
-async function astAsk(){const box=$('#ain'),q=box.value.trim();if(!q||AST.busy)return;if(!SAMPLE){toast('The assistant works when this page is opened on claude.ai');return}
+async function astAsk(){const box=$('#ain'),q=box.value.trim();if(!q||AST.busy)return;if(!SAMPLE){toast('The Claude helper works when this page is opened on claude.ai');return}
  AST.turns.push({role:'user',content:q});box.value='';AST.busy=true;AST.status='Thinking…';astRender();AST.ctl=new AbortController();
  const tools=asTools().map(t=>({...t,execute:async(inp)=>{AST.status=`Working: ${t.name.replace(/_/g,' ')}…`;astRender();return t.execute(inp||{})}}));
  const turns=[{role:'user',content:AST_RULES+'\n\nThe DM says: '+AST.turns[0].content},...AST.turns.slice(1)].slice(-12);if(turns[0].role!=='user')turns.shift();
  try{const r=await SAMPLE(turns,{tools,cache:false,signal:AST.ctl.signal,onText:({text})=>{AST.status=text.slice(-300)}});AST.turns.push({role:'assistant',content:r.text.trim()})}
- catch(e){const msg={not_granted:'You said no to the assistant for this page. Reload to ask again.',rate_limited:'Too many requests right now. Wait a minute and try again.',cancelled:'Stopped.',tools_unavailable:'The assistant can\'t use the map from this app. Try claude.ai in a browser.'}[e&&e.code]||'The assistant ran into a problem. Try again.';AST.turns.push({role:'assistant',content:(e&&e.text?e.text+'\n\n':'')+msg})}
+ catch(e){const msg={not_granted:'You said no to the assistant for this page. Reload to ask again.',rate_limited:'Too many requests right now. Wait a minute and try again.',cancelled:'Stopped.',tools_unavailable:'The assistant can\'t use the map from this app. Try claude.ai in a browser.'}[e&&e.code]||'Claude ran into a problem. Try again.';AST.turns.push({role:'assistant',content:(e&&e.text?e.text+'\n\n':'')+msg})}
  AST.busy=false;AST.turns=AST.turns.slice(-16);astRender();renderScenes()}
 
 /* ---------- side panel wiring ---------- */
@@ -2850,7 +2850,7 @@ $('#shake').addEventListener('click',()=>{if(recId)return recordStep({k:'shake'}
 $('#flash').addEventListener('click',()=>{if(recId)return recordStep({k:'flash'});fx('flash')});
 }
 function restoreBg(){try{const lv=localStorage.getItem(MK+'-live'),{c}=ensureMaps();if(lv&&lv!==c){const ls=loadMapState(lv);if(ls&&ls.cells){bgLive={id:lv,S:Object.assign(blank(),ls)};for(const k of CAMP)bgLive.S[k]=S[k]}else localStorage.removeItem(MK+'-live')}else if(lv)localStorage.removeItem(MK+'-live')}catch(e){}setTimeout(()=>{bgBar();recBar();renderScenes();renderFxUI();renderSecUI();astRender()},60)}
-if(!IS_TV){const an=$('#anote');an.textContent='Connecting…';(async()=>{try{SAMPLE=window.claude&&window.claude.use?await window.claude.use('sample'):null}catch(e){SAMPLE=null}an.textContent=SAMPLE?'It can place monsters, move them, add effects, loot, doors and rooms, and build scenes for you to play. It uses your Claude account.':'The assistant works when this page is opened on claude.ai.';if(!SAMPLE)$('#asend').disabled=true})()}
+if(!IS_TV){const an=$('#anote');an.textContent='Connecting…';(async()=>{try{SAMPLE=window.claude&&window.claude.use?await window.claude.use('sample'):null}catch(e){SAMPLE=null}an.textContent=SAMPLE?'It can place monsters, move them, add effects, loot, doors and rooms, and build scenes for you to play. It uses your Claude account.':'The Claude helper works when this page is opened on claude.ai.';if(!SAMPLE)$('#asend').disabled=true})()}
 
 /* ---------- party bar: everyone can play from the TV ---------- */
 let hbarMode='';
