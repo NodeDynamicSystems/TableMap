@@ -3,11 +3,23 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
 
+    // Private co-DM codes (8 characters). The DM makes them; a co-DM joins with one.
+    match /cocodes/{cc} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && cc.matches('^[A-Z0-9]{8}$')
+        && request.resource.data.keys().hasOnly(['game', 'at'])
+        && get(/databases/$(database)/documents/games/$(request.resource.data.game)).data.dm == request.auth.uid;
+      allow delete: if signedIn() && get(/databases/$(database)/documents/games/$(resource.data.game)).data.dm == request.auth.uid;
+    }
+
     // One document per game. The document id is the 6-character invite code.
     match /games/{code} {
       function game() { return get(/databases/$(database)/documents/games/$(code)).data; }
       function isDM() { return signedIn() && game().dm == request.auth.uid; }
       function isMember() { return signedIn() && (isDM() || exists(/databases/$(database)/documents/games/$(code)/members/$(request.auth.uid))); }
+      function isCoDM() { return signedIn() && exists(/databases/$(database)/documents/games/$(code)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/games/$(code)/members/$(request.auth.uid)).data.role == 'codm'; }
 
       // Anyone signed in can look up a code (that is how joining works).
       allow get: if signedIn();
@@ -23,9 +35,11 @@ service cloud.firestore {
         allow read: if isMember();
         allow create, update: if signedIn() && request.auth.uid == uid
           && exists(/databases/$(database)/documents/games/$(code))
-          && request.resource.data.keys().hasOnly(['name', 'role', 'at'])
+          && request.resource.data.keys().hasOnly(['name', 'role', 'at', 'cc'])
           && request.resource.data.name is string && request.resource.data.name.size() <= 40
-          && request.resource.data.role in ['player', 'table'];
+          && (request.resource.data.role in ['player', 'table']
+            || (request.resource.data.role == 'codm' && request.resource.data.cc is string
+                && get(/databases/$(database)/documents/cocodes/$(request.resource.data.cc)).data.game == code));
         allow delete: if request.auth.uid == uid || isDM();
       }
 
@@ -42,8 +56,13 @@ service cloud.firestore {
           && request.resource.data.uid == request.auth.uid
           && request.resource.data.at == request.time
           && request.resource.data.keys().hasOnly(['topic', 'data', 'at', 'uid'])
-          && (isDM() || request.resource.data.topic in ['pmove', 'phero', 'roll', 'ping', 'patk', 'pcast', 'pgo', 'pfree', 'pdoor', 'pitem', 'pturn', 'pclaim', 'pgive']);
+          && (isDM() || isCoDM() || request.resource.data.topic in ['pmove', 'phero', 'roll', 'ping', 'patk', 'pcast', 'pgo', 'pfree', 'pdoor', 'pitem', 'pturn', 'pclaim', 'pgive']);
         allow delete: if isDM();
+      }
+
+      // Maps the co-DM prepares and sends to the DM.
+      match /maps/{id} {
+        allow read, write: if isDM() || isCoDM();
       }
     }
   }

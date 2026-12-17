@@ -366,6 +366,11 @@ body:not(.tv) #tvask{position:fixed}
  #dicetray{top:calc(max(8px,env(safe-area-inset-top)) + 96px)!important;bottom:auto!important}
  .zb{top:30%}
 }
+
+#comaps{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:6px}
+#comaps li{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--acc)}
+#comaps .mn{flex:1;font-weight:700}#comaps small{color:var(--mute)}
+.cocode{font:800 22px/1 ui-monospace,monospace;letter-spacing:.15em;color:var(--acc)}
 </style>
 
 <header>
@@ -477,6 +482,10 @@ body:not(.tv) #tvask{position:fixed}
    <p id="livestat">Live sharing turns on when this page is opened from claude.ai.</p>
    <p>Share this page with your players from its Share menu and give them permission to interact. When they open it, they get the player view: they can look around, pick their hero, move it, read their sheet and roll dice.</p>
   </section>
+  <section data-tab="players" hidden>
+   <h2>Co-DM</h2>
+   <div id="codmbox"></div>
+  </section>
   <section data-tab="players">
    <h2>Heroes</h2>
    <div id="herolist"></div>
@@ -495,6 +504,7 @@ body:not(.tv) #tvask{position:fixed}
   <section data-tab="maps">
    <h2>Maps</h2>
    <ul id="maplist"></ul>
+   <section class="sub" hidden><p><b>Maps from your co-DM</b></p><ul id="comaps" class="maplist2"></ul></section>
    <p><b>Start a new map from a template</b></p>
    <div id="tpls"></div>
    <div class="row"><button class="b" id="newmap">New map</button><button class="b" id="dupmap">Copy this map</button></div>
@@ -538,7 +548,7 @@ body:not(.tv) #tvask{position:fixed}
 <script>
 {
 const $=s=>document.querySelector(s);
-const IS_TABLE=location.hash==='#table',IS_PLAY=location.hash==='#play'||IS_TABLE,IS_TV=location.hash==='#tv'||IS_PLAY;
+const IS_CODM=location.hash==='#codm',IS_TABLE=location.hash==='#table',IS_PLAY=location.hash==='#play'||IS_TABLE,IS_TV=location.hash==='#tv'||IS_PLAY;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const K=(x,y)=>x+','+y;
 const PC=new Map();
@@ -950,6 +960,7 @@ let bc=null;try{bc=new BroadcastChannel('dmtable')}catch(e){}
 function post(m){m.id=Math.random().toString(36).slice(2);seen.add(m.id);try{bc&&bc.postMessage(m)}catch(e){}if(m.type!=='state')try{localStorage.setItem(MSK,JSON.stringify(m))}catch(e){}}
 let saveT=0,uiQ=false;
 function changed(){
+ if(IS_CODM)coQueue();
  if(bgLive&&S===bgLive.S)liveDirty=true;else editDirty=true;
  if(!saveT)saveT=setTimeout(()=>{saveT=0;if(editDirty){editDirty=false;try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){if(!window.__fullWarn){window.__fullWarn=1;toast('Browser storage is full, so changes may not be saved. Remove a map picture or an old map.')}}if(!bgLive){if(!hold)pushTV();liveSync()}}if(liveDirty){liveDirty=false;if(bgLive)saveMapState(bgLive.id,bgLive.S);pushTV()}},120);
  if(!uiQ){uiQ=true;requestAnimationFrame(()=>{uiQ=false;renderRooms();renderSel();renderInit();if(localTV){renderHbar();renderStrip();if(sheetId)renderSheet()}})}
@@ -1376,7 +1387,7 @@ const MK='dmtable-maps',CAMP=['heroes','lib','variants','monOv','monImg'];
 function mapsGet(){try{return JSON.parse(localStorage.getItem(MK))||[]}catch(e){return[]}}
 function mapsSet(a){try{localStorage.setItem(MK,JSON.stringify(a))}catch(e){}}
 function ensureMaps(){let a=mapsGet(),c=null;try{c=localStorage.getItem(MK+'-cur')}catch(e){}if(!a.length){a=[{id:'m'+Date.now(),n:'Map 1'}];mapsSet(a)}if(!a.find(m=>m.id===c)){c=a[0].id;try{localStorage.setItem(MK+'-cur',c)}catch(e){}}return{a,c}}
-function fixNid(){S.nid=Math.max(S.nid||1,...(S.heroes||[]).map(h=>h.id+1),...S.tokens.map(t=>t.id+1),1)}
+function fixNid(){const ok=id=>id<1e9;S.nid=Math.max(S.nid&&S.nid<1e9?S.nid:1,...(S.heroes||[]).filter(h=>ok(h.id)).map(h=>h.id+1),...S.tokens.filter(t=>ok(t.id)).map(t=>t.id+1),1);if(IS_CODM)S.nid=Math.max(S.nid,coN)}
 function switchMap(id,fresh,copyFrom){const{a,c}=ensureMaps();if(bgLive&&id===bgLive.id&&!fresh)return exitBg();if(id===c&&!fresh)return;
  try{localStorage.setItem('dmtable-map-'+c,JSON.stringify(S))}catch(e){return toast('Browser storage is full. Remove a map picture or an old map first.')}
  let ns=null;if(copyFrom)ns=JSON.parse(JSON.stringify(S));else if(!fresh)try{ns=JSON.parse(localStorage.getItem('dmtable-map-'+id))}catch(e){}
@@ -1384,11 +1395,12 @@ function switchMap(id,fresh,copyFrom){const{a,c}=ensureMaps();if(bgLive&&id===bg
  S=Object.assign(blank(),ns||{},keep);S.tv=Object.assign(blank().tv,ns?ns.tv:{},{diag:tv.diag,aspect:tv.aspect,flip:tv.flip});fixNid();
  try{localStorage.setItem(MK+'-cur',id)}catch(e){}U.length=0;sel=null;selLabel=null;selDoor=null;selDeco=null;recId=null;openScene=null;recBar();renderUI();changed();renderMaps();toast('Opened '+((mapsGet().find(m=>m.id===id)||{}).n||'map'))}
 function renderMaps(){const el=$('#maplist');if(!el)return;const{a,c}=ensureMaps();if(el.contains(document.activeElement)&&document.activeElement.isContentEditable)return;
+ if(IS_CODM){el.innerHTML=a.map(m=>{const ed=m.id===c,live=m.id===LIVEID;return`<li data-m="${esc(m.id)}" class="${ed?'cur':''}"><span class="mn"${live?'':' contenteditable="true" spellcheck="false"'}>${esc(m.n)}</span>${ed?'<small>open</small>':''}<span class="mb">${ed?'':`<button data-ma="copen">Open</button>`}${live?'':`<button data-ma="send">Send to the DM</button>${ed?'':'<button data-ma="del" class="danger">Delete</button>'}`}</span></li>`}).join('');return}
  const L=liveMapId();el.innerHTML=a.map(m=>{const onTV=m.id===L,ed=m.id===c;return`<li data-m="${esc(m.id)}" class="${ed?'cur':''}"><span class="mn" contenteditable="true" spellcheck="false">${esc(m.n)}</span>${onTV?'<small class="ontv">on the TV</small>':''}${ed&&!onTV?'<small>editing quietly</small>':''}<span class="mb">${!onTV?'<button data-ma="tv">Play on TV</button>':''}${bgLive&&onTV?'<button data-ma="back">Back to the game</button>':''}${!ed&&!onTV?'<button data-ma="edit" title="Work on it while the TV keeps showing the game">Edit quietly</button>':''}${!onTV&&!ed?'<button data-ma="del" class="danger">Delete</button>':''}</span></li>`}).join('')}
 /* remote */
 async function initCaps(){const c=window.claude;if(!c||!c.use)return;
- await Promise.all(['user','db','room','assets'].map(async n=>{try{CAP[n]=await c.use(n)}catch(e){CAP[n]=null}}))}
-function liveSync(){if(!CAP.db||IS_TV)return;clearTimeout(syncT);syncT=setTimeout(async()=>{
+ await Promise.all(['user','db','room','assets','tmgame'].map(async n=>{try{CAP[n]=await c.use(n)}catch(e){CAP[n]=null}}))}
+function liveSync(){if(!CAP.db||IS_TV||IS_CODM)return;clearTimeout(syncT);syncT=setTimeout(async()=>{
  const src=bgLive?bgLive.S:hold&&pushedS?pushedS:S,small=u=>u&&String(u).length>60000?'':u,rest={...src};delete rest.cells;delete rest.fog;delete rest.lib;delete rest.variants;delete rest.monOv;
  rest.heroes=(src.heroes||[]).map(h=>({...h,img:small(h.img)}));rest.tokens=src.tokens.map(t=>t.img?{...t,img:small(t.img)}:t);rest.rooms=src.rooms.map(r=>r.img?{...r,img:small(r.img)}:r);
  const mi={};for(const k in(src.monImg||{}))mi[k]=small(src.monImg[k]);rest.monImg=mi;
@@ -1982,7 +1994,7 @@ function renderSel(){
  if(b.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
  if(dc&&dc.t==='door'){b.hidden=false;
   if(lockMode){const hs=(S.heroes||[]),ms=S.tokens.filter(o=>!o.h&&!o.item&&!o.trap&&!o.link&&!o.dead&&(o.m||!isObjTok(o)));b.innerHTML=`<span>Lock with</span><input id="lockname" value="${esc(nextKeyName())}" aria-label="Key name"><select id="lockgive" aria-label="Who has the key"><option value="">I'll hand out the key myself</option><option value="map">Drop the key somewhere on the map</option>${hs.length?`<optgroup label="A hero carries it">${hs.map(h=>`<option value="h:${h.id}">${esc(h.n)}</option>`).join('')}</optgroup>`:''}${ms.length?`<optgroup label="A creature drops it when it dies">${ms.slice(0,60).map(o=>`<option value="t:${o.id}">${esc(o.n)}${roomOfTok(o)?' ('+esc(roomOfTok(o))+')':''}</option>`).join('')}</optgroup>`:''}</select><button data-a="dlockok">Lock it</button><button data-a="dlockx">Cancel</button>`;return}
-  b.innerHTML=`<span>${dc.sec?'Secret door':'Door'}${dc.lock?' · 🔒 needs the '+esc(dc.lock):''}${dc.perm?' · open for good':''}${dc.sec&&!dc.found&&!dc.open?' · players see a wall':''}</span><button data-a="dopen">${dc.open?'Close door':'Open door'}</button>${dc.lock?'<button data-a="dunlock">Unlock</button>':dc.open?'':'<button data-a="dlock">Lock with a key</button>'}${dc.sec&&!dc.found?'<button data-a="dfound">Let players find it</button>':''}<button data-a="dwall">Wall it up</button>`;return}
+  b.innerHTML=`<span>${dc.sec?'Secret door':'Door'}${dc.lock?' · 🔒 needs the '+esc(dc.lock):''}${dc.perm?' · open for good':''}${dc.sec&&!dc.found&&!dc.open?' · players see a wall':''}</span><button data-a="dopen">${dc.open?'Close door':dc.lock?'Unlock and open':'Open door'}</button>${dc.lock?'<button data-a="dunlock">Unlock</button>':dc.open?'':'<button data-a="dlock">Lock with a key</button>'}${dc.sec&&!dc.found?'<button data-a="dfound">Let players find it</button>':''}<button data-a="dwall">Wall it up</button>`;return}
  if(dd&&dd.d){b.hidden=false;b.innerHTML=`<span>${dd.d} ${esc(DECN[dd.d]||'Scenery')}</span><input id="deconote" placeholder="What players see when they tap it" value="${esc(dd.note||'')}" aria-label="Description"><input id="decoloot" placeholder="Hidden inside: 20 gp, silver ring" value="${esc((dd.hl||[]).join(', '))}" aria-label="Hidden loot"><button data-a="decosave">Save</button><button data-a="decodel">Remove it</button>`;return}
  if(lr){b.hidden=false;const lt=roomLoot(lr),n=lt.reduce((s2,o)=>s2+(o.loot||[]).filter(i=>!i.to).length,0);b.innerHTML=`<span>${esc(lr.n)}</span><button data-a="ren">Rename</button><button data-a="rloot">${lt.length?`Loot here (${n} item${n===1?'':'s'})`:'Add loot'}</button>${ROOMLOOT[lr.pre||baseName(lr.n)]?'<button data-a="rreroll">New random loot</button>':''}<button data-a="hidt">Hide title</button><button data-a="delr">Delete room</button>`;return}
  if(!t){b.hidden=true;return}
@@ -2270,6 +2282,7 @@ $('#hidall').addEventListener('click',()=>{undoPush();S.fog={};changed()});
 $('#newmap').addEventListener('click',()=>{const a=mapsGet(),id='m'+Date.now();a.push({id,n:'Map '+(a.length+1)});mapsSet(a);switchMap(id,true)});
 $('#dupmap').addEventListener('click',()=>{const{a,c}=ensureMaps(),id='m'+Date.now(),cur=a.find(m=>m.id===c);a.push({id,n:(cur?cur.n:'Map')+' copy'});mapsSet(a);switchMap(id,false,true)});
 $('#maplist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('[data-m]').dataset.m;
+ if(b.dataset.ma==='copen')switchMap(id);if(b.dataset.ma==='send')coSendMap(id);
  if(b.dataset.ma==='open'||b.dataset.ma==='tv')playOnTV(id);if(b.dataset.ma==='edit')enterBg(id);if(b.dataset.ma==='back')exitBg();
  if(b.dataset.ma==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure? Click again';return}mapsSet(mapsGet().filter(m=>m.id!==id));try{localStorage.removeItem('dmtable-map-'+id)}catch(err){}renderMaps()}});
 $('#maplist').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.isContentEditable){e.preventDefault();e.target.blur()}});
@@ -2401,7 +2414,7 @@ for(const ev of['pointerup','pointercancel'])dm.addEventListener(ev,e=>{dtp.dele
 $('#dzbtns').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;const r=dm.getBoundingClientRect(),cx=r.width/2,cy=r.height/2,wx=cx/cam.z+cam.x,wy=cy/cam.z+cam.y;cam.z=Math.max(6,Math.min(140,cam.z*(b.dataset.z==='in'?1.3:1/1.3)));cam.x=wx-cx/cam.z;cam.y=wy-cy/cam.z});
 if(matchMedia('(pointer: coarse)').matches)$('#dzbtns').hidden=false;
 dm.addEventListener('wheel',e=>{e.preventDefault();const p=cellAt(e),wx=p.mx/cam.z+cam.x,wy=p.my/cam.z+cam.y;cam.z=Math.max(6,Math.min(140,cam.z*(e.deltaY<0?1.12:1/1.12)));cam.x=wx-p.mx/cam.z;cam.y=wy-p.my/cam.z},{passive:false});
-dm.addEventListener('dblclick',e=>{if(tool!=='select')return;const p=cellAt(e),lab=labelAt(p.mx,p.my);if(lab)return editLabel(lab.id);const dc=S.cells[K(p.x,p.y)];if(dc&&dc.t==='door'&&!hitTok(p.x,p.y))return openDoor(K(p.x,p.y));const t=hitTok(p.x,p.y);if(t)toggleHid(t)});
+dm.addEventListener('dblclick',e=>{if(tool!=='select')return;const p=cellAt(e),lab=labelAt(p.mx,p.my);if(lab)return editLabel(lab.id);const dc=S.cells[K(p.x,p.y)];if(dc&&dc.t==='door'&&!hitTok(p.x,p.y)){if(dc.lock&&!dc.open)return toast(`Locked. It needs the ${dc.lock}. Press Unlock first if you want to open it yourself.`);return openDoor(K(p.x,p.y))}const t=hitTok(p.x,p.y);if(t)toggleHid(t)});
 addEventListener('keydown',e=>{
  if(IS_TV)return;
  if(e.target.closest&&e.target.closest('input,select,textarea,[contenteditable="true"]'))return;
@@ -2955,6 +2968,68 @@ $('#tvsheet').addEventListener('change',e=>{const g=e.target.dataset.hg;if(g===u
 if(IS_PLAY)setTimeout(async()=>{myName=(window.TM_ME&&window.TM_ME.name)||'';try{const u=window.claude&&window.claude.use?await window.claude.use('user'):null;if(u)myUid=await u.id()}catch(e){}
  if(!myUid){try{myUid=localStorage.getItem('tm-pid');if(!myUid){myUid='p'+Math.random().toString(36).slice(2,12);localStorage.setItem('tm-pid',myUid)}}catch(e){myUid='p'+Math.random().toString(36).slice(2,12)}}
  renderHbar();setFollowBtn()},0);
+/* ---------- co-DM: a second DM with their own code ---------- */
+const CO_SKIP=new Set(['cells','fog','tokens','heroes','lib','variants','monOv','monImg','custom','cclasses','nid']);
+const CO_LOCAL=['lib','variants','monOv','monImg','custom','cclasses'];
+const LIVEID='live-'+(((window.TM_ME||{}).code)||'game');
+let coLatest=null,coBase=null,coLastLocal=0,coTimer=0,coWait=0,coN=1e9+Math.floor(Math.random()*9e8),coUid=null;
+const clone=o=>JSON.parse(JSON.stringify(o));
+function coMirror(){if(!IS_CODM)return null;if(bgLive&&bgLive.id===LIVEID)return bgLive.S;return ensureMaps().c===LIVEID?S:null}
+function coDiff(a,b){const p={};let n=0;
+ const cd={};for(const k in a.cells)if(JSON.stringify(a.cells[k])!==JSON.stringify(b.cells[k]))cd[k]=a.cells[k];for(const k in b.cells)if(!(k in a.cells))cd[k]=null;if(Object.keys(cd).length){p.cells=cd;n++}
+ const fd={};for(const k in a.fog)if(!b.fog[k])fd[k]=1;for(const k in b.fog)if(!a.fog[k])fd[k]=null;if(Object.keys(fd).length){p.fog=fd;n++}
+ for(const L of['tokens','heroes']){const bm=new Map((b[L]||[]).map(t=>[t.id,JSON.stringify(t)])),set=[];for(const t of a[L]||[]){if(bm.get(t.id)!==JSON.stringify(t))set.push(t);bm.delete(t.id)}const del=[...bm.keys()];if(set.length||del.length){p[L]={set,del};n++}}
+ const w={};for(const k of new Set([...Object.keys(a),...Object.keys(b)])){if(CO_SKIP.has(k))continue;if(JSON.stringify(a[k])!==JSON.stringify(b[k]))w[k]=a[k]===undefined?null:a[k]}if(Object.keys(w).length){p.whole=w;n++}
+ return n?p:null}
+function coQueue(){if(!IS_CODM)return;coLastLocal=Date.now();clearTimeout(coTimer);coTimer=setTimeout(coSend,350)}
+async function coSend(){coTimer=0;const m=coMirror();if(!m||!coBase||!CAP.room)return;coN=Math.max(coN,m.nid||0);const p=coDiff(m,coBase);if(!p)return;coBase=clone(m);const j=JSON.stringify(p);
+ if(j.length>800000){toast('That change is too big to send live. Build big things on a separate map and send the map to your DM.');return}
+ try{await CAP.room.emit('cdm',{p})}catch(e){toast('Could not reach the game. Check your connection.')}}
+function coIncoming(ns){coLatest=ns;tryApplyCo()}
+function tryApplyCo(){if(!coLatest||coWait)return;if(drag||coTimer||Date.now()-coLastLocal<1500){coWait=setTimeout(()=>{coWait=0;tryApplyCo()},500);return}
+ const ns=coLatest;coLatest=null;const m=coMirror(),src=m||S,st=Object.assign(blank(),ns);for(const k of CO_LOCAL)st[k]=src[k];
+ st.tv=Object.assign(blank().tv,ns.tv||{},{aspect:(src.tv||{}).aspect||16/9});st.nid=coN;
+ if(m===S&&m){S=st;cardKey='';renderSel();renderHeroes();renderInit();renderRooms();renderScenes();syncFxUI()}
+ else if(m&&bgLive){bgLive.S=st}else saveMapState(LIVEID,st);
+ coBase=clone(st);try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}}
+function applyCo(p){if(!p||typeof p!=='object')return;
+ if(p.cells&&typeof p.cells==='object')for(const k in p.cells){const v=p.cells[k];if(v===null)delete S.cells[k];else if(v&&typeof v==='object')S.cells[k]=v}
+ if(p.fog&&typeof p.fog==='object')for(const k in p.fog){if(p.fog[k]===null)delete S.fog[k];else if(!S.fog[k])S.fog[k]=now()}
+ for(const L of['tokens','heroes'])if(p[L]&&typeof p[L]==='object'){const arr=S[L]=S[L]||[];for(const t of p[L].set||[]){if(!t||typeof t.id!=='number')continue;const i=arr.findIndex(o=>o.id===t.id);if(i>=0){if(!t.img&&arr[i].img)t.img=arr[i].img;arr[i]=t}else arr.push(t)}const del=new Set(p[L].del||[]);if(del.size){const keep=arr.filter(o=>!del.has(o.id));arr.length=0;arr.push(...keep)}}
+ if(p.whole&&typeof p.whole==='object')for(const k in p.whole){if(CO_SKIP.has(k))continue;const v=p.whole[k];if(k==='rooms'&&Array.isArray(v)){for(const r of v){const o=(S.rooms||[]).find(x=>x.id===r.id);if(o&&o.img&&!r.img)r.img=o.img}}if(v===null)delete S[k];else S[k]=v}
+ cardKey='';renderHeroes();renderScenes();changed()}
+function coAssemble(){if(!LIVE.rest)return;coIncoming(Object.assign(blank(),LIVE.rest,{cells:LIVE.cells||{},fog:LIVE.fog||{}}))}
+function packMap(st){const rest={...st};for(const k of CO_LOCAL)delete rest[k];delete rest.cells;delete rest.fog;return JSON.stringify({rest,c:encCells(st.cells||{})})}
+function unpackMap(j){const o=JSON.parse(j);return Object.assign(blank(),o.rest||{},{cells:decCells(o.c||''),fog:{}})}
+async function coSendMap(id){if(!CAP.tmgame)return;const{c}=ensureMaps();const st=id===c?S:loadMapState(id);if(!st)return;const j=packMap(st);if(j.length>900000)return toast('That map is too big to send. Split it into two maps.');
+ try{await CAP.tmgame.sendMap(mapName(id),j);toast(`Sent ${mapName(id)} to the DM`)}catch(e){toast('Could not send the map. Check your connection.')}}
+let coMaps=[];
+function renderCoMaps(){const el=$('#comaps');if(!el)return;const sec=el.closest('section');if(sec)sec.hidden=!coMaps.length;
+ el.innerHTML=coMaps.map(m=>`<li data-cm="${esc(m.id)}"><span class="mn">${esc(m.n)}</span><small>from ${esc(m.by||'co-DM')}</small><span class="mb"><button data-ca="take">Add to my maps</button><button data-ca="drop" class="danger">Discard</button></span></li>`).join('')}
+function renderCoDM(){const el=$('#codmbox');if(!el)return;const g=CAP.tmgame;if(!g||g.role!=='dm'){el.closest('section').hidden=true;return}el.closest('section').hidden=false;
+ let cc='';try{cc=localStorage.getItem('tm-cocode-'+g.code)||''}catch(e){}const cos=[...(window.TM_CODMS||[])].map(u=>((window.TM_MEMBERS||[]).find(m=>m.uid===u)||{}).name).filter(Boolean);
+ el.innerHTML=`${cc?`<p>Co-DM code: <b class="cocode">${esc(cc)}</b></p><div class="row"><button class="b pri" data-co="share">Send it to your co-DM</button><button class="b" data-co="new">Make a new code</button></div>`:'<div class="row"><button class="b pri" data-co="new">Make a co-DM code</button></div>'}
+ <p>${cos.length?`Co-DM now: <b>${cos.map(esc).join(', ')}</b>.`:'No co-DM yet.'} A co-DM gets your full DM screen on the live game and can prep maps and send them to you. Players never see this code.</p>${cos.length||cc?'<div class="row"><button class="b danger" data-co="remove">Remove co-DM access</button></div>':''}`}
+
+function afterCaps(){const g=CAP.tmgame;if(g)coUid=g.uid;
+ if(IS_CODM&&CAP.db){
+  const a=mapsGet();if(!a.find(m=>m.id===LIVEID)){a.unshift({id:LIVEID,n:'The game (live)'});mapsSet(a)}if(ensureMaps().c!==LIVEID)switchMap(LIVEID);renderMaps();
+  for(const k of['cells','fog','rest'])CAP.db.doc('live/'+k).onSnapshot(sn=>{if(!sn.exists)return;try{const j=sn.data().j;LIVE[k]=k==='cells'?decCells(j):k==='fog'?decFog(j):JSON.parse(j)}catch(e){}coAssemble()},()=>{});
+  if(CAP.room)CAP.room.on('fx',m=>{const d=m.data;if(d&&d._uid!==coUid&&typeof d.f==='string'){runFx(d.f,d.d);post({type:'fx',fx:d.f,data:d.d})}});
+  const h1=$('header h1 small');if(h1)h1.textContent='Co-DM screen';
+  const st=$('#livestat');if(st)st.textContent='You are the co-DM. Your changes to “The game (live)” map go straight to the DM and the players. Your other maps stay private until you press Send to the DM.'}
+ if(!IS_CODM&&CAP.room&&g&&g.role==='dm'){
+  CAP.room.on('cdm',m=>{const d=m.data;if(d&&window.TM_CODMS&&window.TM_CODMS.has(d._uid))withLive(()=>applyCo(d.p))});
+  CAP.room.on('fx',m=>{const d=m.data;if(d&&window.TM_CODMS&&window.TM_CODMS.has(d._uid)&&typeof d.f==='string'){runFx(d.f,d.d);post({type:'fx',fx:d.f,data:d.d})}});
+  g.onMaps(a=>{coMaps=a;renderCoMaps()});renderCoDM();addEventListener('tm-members',renderCoDM)}}
+if(!IS_TV){
+ $('#codmbox').addEventListener('click',async e=>{const b=e.target.closest('[data-co]');const g=CAP.tmgame;if(!b||!g)return;const key='tm-cocode-'+g.code;let cc='';try{cc=localStorage.getItem(key)||''}catch(err){}
+  if(b.dataset.co==='new'){b.disabled=true;try{if(cc)await g.dropCoCode(cc).catch(()=>{});const n=await g.makeCoCode();try{localStorage.setItem(key,n)}catch(err){}toast('New co-DM code: '+n)}catch(err){toast('Could not make a code. Check your connection.')}renderCoDM()}
+  if(b.dataset.co==='share'){const text='You are my co-DM in Table Map. Open the app and type this code: '+cc;try{if(navigator.share){await navigator.share({title:'Table Map co-DM',text});return}}catch(err){return}try{await navigator.clipboard.writeText(cc);toast('Copied '+cc)}catch(err){toast('Co-DM code: '+cc)}}
+  if(b.dataset.co==='remove'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure? Click again';return}try{if(cc)await g.dropCoCode(cc);await g.removeCoDMs();try{localStorage.removeItem(key)}catch(err){}toast('Co-DM access removed')}catch(err){toast('Could not remove access. Check your connection.')}renderCoDM()}});
+ $('#comaps').addEventListener('click',async e=>{const b=e.target.closest('[data-ca]');const li=e.target.closest('[data-cm]');const g=CAP.tmgame;if(!b||!li||!g)return;const m=coMaps.find(x=>x.id===li.dataset.cm);if(!m)return;
+  if(b.dataset.ca==='take'){let st;try{st=unpackMap(m.j)}catch(err){return toast('That map could not be read')}const id='m'+Date.now(),a=mapsGet();a.push({id,n:`${m.n} (from ${m.by||'co-DM'})`});mapsSet(a);if(!saveMapState(id,st))return;renderMaps();toast(`Added ${m.n}. Open it under Maps.`);g.dropMap(m.id).catch(()=>{})}
+  if(b.dataset.ca==='drop')g.dropMap(m.id).catch(()=>{})})}
 /* ---------- boot ---------- */
 function starter(){
  S=blank();
@@ -2981,7 +3056,7 @@ function start(data){
   $('#todm').addEventListener('click',()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch(e){location.hash=''}location.reload()});
  }else{
   renderUI();ensureMaps();renderMaps();setupTV();$('#todm').addEventListener('click',()=>{if(localTV)exitLocal()});
-  initCaps().then(async()=>{if(CAP.user){let ed=true;try{ed=await CAP.user.canEdit()}catch(e){}if(ed===false){location.hash='#play';return}}if(CAP.room)for(const tp of['pmove','phero','roll','ping','patk','pcast','pgo','pfree','pdoor','pitem','pturn','pclaim','pgive'])CAP.room.on(tp,m=>{if(m.data&&typeof m.data==='object')onMsg({...m.data,type:tp})});if(CAP.db){$('#livestat').textContent='Live sharing is on. Remote players see the map as soon as they open this page.';lastW={};liveSync()}});
+  initCaps().then(async()=>{if(CAP.user){let ed=true;try{ed=await CAP.user.canEdit()}catch(e){}if(ed===false){location.hash='#play';return}}if(CAP.room&&!IS_CODM)for(const tp of['pmove','phero','roll','ping','patk','pcast','pgo','pfree','pdoor','pitem','pturn','pclaim','pgive'])CAP.room.on(tp,m=>{if(m.data&&typeof m.data==='object')onMsg({...m.data,type:tp})});if(CAP.db&&!IS_CODM){$('#livestat').textContent='Live sharing is on. Remote players see the map as soon as they open this page.';lastW={};liveSync()}afterCaps();});
   loadSpells();loadRules();
   fetch('monsters.json').then(r=>r.json()).then(d=>{MON=d;for(const m of d)MONI[m.i]=m;renderCre($('#find').value);cardKey='';renderCard()}).catch(()=>{});
   if(!loaded){toast('Try it: press B and click the wall between the Entry hall and the Crypt');try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}}

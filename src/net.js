@@ -16,12 +16,12 @@
   function setGame(g) { try { if (g) localStorage.setItem(KEY, JSON.stringify(g)); else localStorage.removeItem(KEY); } catch (e) {} }
   function reloadTo(h) { try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { location.hash = h; } location.reload(); }
   var game = getGame(), hash = location.hash;
-  window.TM_ME = { name: (game && game.name) || '' };
+  window.TM_ME = { name: (game && game.name) || '', code: (game && game.code) || '' };
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
 
   if (game) {
-    var want = game.role === 'dm' ? (hash === '#tv' ? '#tv' : '') : game.role === 'table' ? '#table' : '#play';
+    var want = game.role === 'dm' ? (hash === '#tv' ? '#tv' : '') : game.role === 'codm' ? '#codm' : game.role === 'table' ? '#table' : '#play';
     if (hash !== want) { reloadTo(want); return; }
   }
 
@@ -51,8 +51,11 @@
     if (!gsnap.exists()) { setGame(null); alert('That game has ended or the code is wrong. Pick another game.'); reloadTo(''); return; }
     var isDM = gsnap.data().dm === user.uid;
     if (game.role === 'dm' && !isDM) { game.role = 'player'; setGame(game); reloadTo('#play'); return; }
+    var isCo = false;
+    if (!isDM && game.role === 'codm') { try { var ms = await F.getDoc(F.doc(db, P('members/' + user.uid))); isCo = ms.exists() && ms.data().role === 'codm'; } catch (e) {} }
+    if (game.role === 'codm' && !isCo) { setGame(null); alert('Your co-DM access was removed. Ask your DM for a new co-DM code.'); reloadTo(''); return; }
     impl.user = {
-      canEdit: async function () { return isDM; },
+      canEdit: async function () { return isDM || isCo; },
       isOwner: async function () { return isDM; },
       id: async function () { return user.uid; }
     };
@@ -92,9 +95,24 @@
         }
       };
     }
+    var mapsCol = F.collection(db, P('maps'));
+    impl.tmgame = {
+      role: isDM ? 'dm' : isCo ? 'codm' : game.role, code: code, uid: user.uid,
+      sendMap: function (name, j) { return F.setDoc(F.doc(mapsCol, 'm' + Date.now()), { n: String(name).slice(0, 60), j: j, by: game.name || 'Co-DM', at: F.serverTimestamp() }); },
+      onMaps: function (cb) { if (!isDM && !isCo) return function () {}; return F.onSnapshot(mapsCol, function (snap) { var a = []; snap.forEach(function (d) { var v = d.data(); a.push({ id: d.id, n: v.n, by: v.by, j: v.j }); }); cb(a); }, function () {}); },
+      dropMap: function (id) { return F.deleteDoc(F.doc(mapsCol, id)); },
+      makeCoCode: async function () {
+        if (!isDM) throw new Error('Only the DM');
+        for (var i = 0; i < 6; i++) { var cc = ''; for (var k = 0; k < 8; k++) cc += ABC[Math.floor(Math.random() * ABC.length)]; var r = F.doc(db, 'cocodes', cc); if ((await F.getDoc(r)).exists()) continue; await F.setDoc(r, { game: code, at: F.serverTimestamp() }); return cc; }
+        throw new Error('No code');
+      },
+      dropCoCode: function (cc) { return F.deleteDoc(F.doc(db, 'cocodes', cc)); },
+      removeCoDMs: async function () { for (var m of (window.TM_MEMBERS || [])) if (m.role === 'codm') await F.deleteDoc(F.doc(db, P('members/' + m.uid))); }
+    };
     if (isDM) F.onSnapshot(F.collection(db, P('members')), function (snap) {
-      var list = [], all = []; snap.forEach(function (d) { var v = d.data(); all.push({ uid: d.id, name: v.name || 'Player', role: v.role }); list.push((v.name || 'Player') + (v.role === 'table' ? ' (table screen)' : '')); });
+      var list = [], all = []; snap.forEach(function (d) { var v = d.data(); all.push({ uid: d.id, name: v.name || 'Player', role: v.role }); list.push((v.name || 'Player') + (v.role === 'table' ? ' (table screen)' : v.role === 'codm' ? ' (co-DM)' : '')); });
       window.TM_MEMBERS = all; window.TM_TABLES = new Set(all.filter(function (m) { return m.role === 'table'; }).map(function (m) { return m.uid; }));
+      window.TM_CODMS = new Set(all.filter(function (m) { return m.role === 'codm'; }).map(function (m) { return m.uid; }));
       members = list; drawBar(); try { dispatchEvent(new Event('tm-members')); } catch (e) {}
     }, function () {});
   }
@@ -108,7 +126,7 @@
   function el(html) { var d = document.createElement('div'); d.innerHTML = html.trim(); return d.firstChild; }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function newCode() { var s = ''; for (var i = 0; i < 6; i++) s += ABC[Math.floor(Math.random() * ABC.length)]; return s; }
-  function cleanCode(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); }
+  function cleanCode(v) { return String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); }
 
   function showLobby() {
     var css = el('<style>' +
@@ -130,9 +148,9 @@
       '<h1>Table Map</h1><p class="sub">One dungeon master. Everyone else joins with a code.</p>' +
       '<div class="card"><label>Your name<input id="lname" autocomplete="nickname" maxlength="30" placeholder="Vincent"></label></div>' +
       '<div class="card"><button class="pri" id="lhost">Host a game (I\'m the DM)</button><small>You run the map and get an invite code to share.</small></div>' +
-      '<div class="card"><label>Invite code<input id="lcode" maxlength="6" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="ABC123"></label>' +
+      '<div class="card"><label>Invite code<input id="lcode" maxlength="8" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="ABC123"></label>' +
       '<div class="row"><button class="pri" id="ljoin">Join as a player</button><button id="ltable">Join as the table screen</button></div>' +
-      '<small>Table screen: a shared iPad or TV on the table where anyone can move any hero.</small></div>' +
+      '<small>Table screen: a shared iPad or TV on the table where anyone can move any hero. Got an 8-letter co-DM code? Type it here and tap Join as a player.</small></div>' +
       '<p class="err" id="lerr" role="status"></p>' +
       '<button class="link" id="loff">Play on this device only, no invite code</button>' +
       '</div></div>');
@@ -158,6 +176,7 @@
     });
     async function join(asTable) {
       if (busy) return; var code = cleanCode($('#lcode').value), n = name();
+      if (code.length === 8) return joinCo(code, n);
       if (code.length !== 6) return err('Type the 6-letter code from your DM.');
       if (!n && !asTable) return err('Type your name first.');
       lock(true, 'Joining…');
@@ -169,6 +188,17 @@
         setGame({ code: code, role: dm ? 'dm' : asTable ? 'table' : 'player', name: n });
         reloadTo(dm ? '' : asTable ? '#table' : '#play');
       } catch (e) { lock(false, 'Could not join. Check the code and your connection.'); }
+    }
+    async function joinCo(cc, n) {
+      if (!n) return err('Type your name first.');
+      lock(true, 'Joining as co-DM…');
+      try {
+        var b = await boot(), c = await FB.getDoc(FB.doc(b.db, 'cocodes', cc));
+        if (!c.exists()) return lock(false, 'That co-DM code is not valid. Ask your DM for a new one.');
+        var code = c.data().game;
+        await FB.setDoc(FB.doc(b.db, 'games', code, 'members', b.user.uid), { name: n, role: 'codm', cc: cc, at: FB.serverTimestamp() });
+        setGame({ code: code, role: 'codm', name: n }); reloadTo('#codm');
+      } catch (e) { lock(false, 'Could not join as co-DM. Check the code and your connection.'); }
     }
     $('#ljoin').addEventListener('click', function () { join(false); });
     $('#ltable').addEventListener('click', function () { join(true); });
@@ -188,16 +218,17 @@
   }
   function drawBar() {
     if (!game || game.offline) return;
-    if (game.role === 'dm') {
+    if (game.role === 'dm' || game.role === 'codm') {
       var h = document.querySelector('header'); if (!h) return;
       var b = document.getElementById('tmcode');
       if (!b) { b = el('<button class="b" id="tmcode" type="button"></button>'); h.insertBefore(b, document.getElementById('helpbtn')); b.addEventListener('click', share); }
-      b.textContent = 'Invite code ' + game.code;
+      b.textContent = (game.role === 'codm' ? 'Co-DM · game ' : 'Invite code ') + game.code;
       var st = document.getElementById('livestat');
       if (st) {
-        st.textContent = 'Game ' + game.code + '. ' + (members.length ? members.length + ' joined: ' + members.join(', ') + '.' : 'Nobody has joined yet. Share the invite code.');
+        if (game.role !== 'codm') st.textContent = 'Game ' + game.code + '. ' + (members.length ? members.length + ' joined: ' + members.join(', ') + '.' : 'Nobody has joined yet. Share the invite code.');
         var row = document.getElementById('tmrow');
         if (!row) { row = el('<div class="row" id="tmrow"><button class="b pri" type="button" id="tmshare">Share invite code</button><button class="b" type="button" id="tmleave">Leave game</button></div>'); st.parentNode.insertBefore(row, st.nextSibling); row.querySelector('#tmshare').addEventListener('click', share); row.querySelector('#tmleave').addEventListener('click', leave); }
+        if (game.role === 'codm') { var sb = document.getElementById('tmshare'); if (sb) sb.hidden = true; }
       }
     } else {
       var pb = document.getElementById('pbar'); if (!pb || document.getElementById('tmleave')) return;
