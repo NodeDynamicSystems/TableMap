@@ -2797,14 +2797,14 @@ function tvAsk(title,body,btns){let el=$('#tvask');if(!el){el=document.createEle
  el.innerHTML=`<div class="tq"><b>${title}</b>${body?`<p>${body}</p>`:''}<div class="row2">${btns.map((b,i)=>`<button data-q="${i}"${i===0?' class="pri"':''}>${esc(b.t)}</button>`).join('')}</div></div>`;el.hidden=false;
  el.onclick=e=>{const q=e.target.dataset.q;if(q===undefined){if(e.target===el)el.hidden=true;return}el.hidden=true;const f=btns[+q].fn;if(f)f()}}
 function tvInteract(q){const x=Math.floor(q.x),y=Math.floor(q.y),k=K(x,y),c=S.cells[k];if(!c||!S.fog[k])return false;
- {const mt=S.tokens.find(o=>!o.h&&!o.hid&&!o.item&&!o.trap&&!o.link&&!o.exit&&!isObjTok(o)&&x>=o.x&&x<o.x+o.s&&y>=o.y&&y<o.y+o.s);if(mt)return monsterMenu(mt)}const me=IS_PLAY&&!IS_TABLE?myHero:null,hero=heroNear(x,y,me),h=hero&&heroOf(hero.h);
+ {const mt=S.tokens.find(o=>!o.h&&!o.hid&&!o.item&&!o.trap&&!o.link&&!o.exit&&!isObjTok(o)&&x>=o.x&&x<o.x+o.s&&y>=o.y&&y<o.y+o.s);if(mt)return monsterMenu(mt)}const me=tvPref||(IS_PLAY&&!IS_TABLE?myHero:null),hero=heroNear(x,y,me),h=hero&&heroOf(hero.h);
  const need=()=>{toast(IS_PLAY&&!IS_TABLE&&!myHero?'Pick your hero at the top first':'Walk a hero right next to it first');return true};
- const it=S.tokens.find(o=>o.item&&!o.hid&&o.x===x&&o.y===y&&!o.looted&&(o.loot||[]).some(i=>!i.to));
- if(it){if(!hero)return need();const left=it.loot.filter(i=>!i.to),names=left.map(i=>i.n),readable=it.note||names.some(n=>/scroll|book|tome|letter|note|map|page|journal/i.test(n)),potion=names.some(n=>/potion|elixir/i.test(n));
-  const btns=[{t:'Pick it up',fn:()=>sendUp('pitem',{tid:it.id,hid:hero.h,act:'take'})}];
+ const it=S.tokens.find(o=>o.item&&!o.hid&&x>=o.x&&x<o.x+(o.s||1)&&y>=o.y&&y<o.y+(o.s||1)&&((!o.looted&&(o.loot||[]).some(i=>!i.to))||o.lurk||typeof o.trap==='string'));
+ if(it){if(!hero)return need();const left=(it.loot||[]).filter(i=>!i.to),names=left.map(i=>i.n),readable=it.note||names.some(n=>/scroll|book|tome|letter|note|map|page|journal/i.test(n)),potion=names.some(n=>/potion|elixir/i.test(n));
+  const btns=[{t:names.length?'Pick it up':'Search it',fn:()=>sendUp('pitem',{tid:it.id,hid:hero.h,act:'take'})}];
   if(readable)btns.push({t:'Read it',fn:()=>{sendUp('pitem',{tid:it.id,hid:hero.h,act:'read'});tvAsk(`${esc(it.e)} ${esc(it.n)}`,esc(it.note||(names.find(n=>/scroll/i.test(n))?`${names.find(n=>/scroll/i.test(n))}. The words glow faintly on the page.`:'The writing is old and faded. You make out a few words, but not much more.')).replace(/\n/g,'<br>'),[{t:'Pick it up',fn:()=>sendUp('pitem',{tid:it.id,hid:hero.h,act:'take'})},{t:'Leave it'}])}});
   if(potion&&h)btns.push({t:'Drink it',fn:()=>sendUp('pitem',{tid:it.id,hid:hero.h,act:'use'})});btns.push({t:'Leave it'});
-  tvAsk(`${esc(it.e)} ${esc(it.n)}`,`${esc(hero.n)} finds: ${names.map(esc).join(', ')}`,btns);return true}
+  tvAsk(`${esc(it.e)} ${esc(it.n)}`,names.length?`${esc(hero.n)} finds: ${names.map(esc).join(', ')}`:`${esc(hero.n)} looks the ${esc(String(it.n).toLowerCase())} over.`,btns);return true}
  if(c.t==='door'&&!(c.sec&&!c.found&&!c.open)){if(c.open){toast('The door is open');return true}if(!hero)return need();
   if(c.lock){if(hasNamedKey(h,c.lock))tvAsk('🔒 Locked door',`${esc(hero.n)} has the <b>${esc(c.lock)}</b>. Use it to unlock the door?`,[{t:'Yes',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'key'})},{t:'No'}]);
    else tvAsk('🔒 Locked door',`It needs the <b>${esc(c.lock)}</b>.`,[{t:'Pick the lock',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'pick'})},{t:'Force it',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'force'})},{t:'Leave it'}]);return true}
@@ -2813,7 +2813,7 @@ function tvInteract(q){const x=Math.floor(q.x),y=Math.floor(q.y),k=K(x,y),c=S.ce
   if(c.sec==='crack')tvAsk('🧱 Cracked wall','The stones here are loose. Try to smash through? (Strength)',[{t:'Smash it',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'smash'})},{t:'Search it',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'search'})},{t:'Leave it'}]);
   else tvAsk('🔍 Search the wall?',`${esc(hero.n)} looks for hidden doors and passages. (Perception)`,[{t:'Search',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'search'})},{t:'Cancel'}]);return true}
  if(c.t==='grate'){toast('An iron grate. A hero can crawl through it.');return true}
- if(c.d){const nm=DECN[c.d]||'Something';const btns=[];if(hero)btns.push({t:'Search it',fn:()=>sendUp('pitem',{k,hid:hero.h,act:'search'})});btns.push({t:'Close'});tvAsk(`${esc(c.d)} ${esc(nm)}`,esc(c.note||DECF[c.d]||'Nothing special about it.').replace(/\n/g,'<br>'),btns);return true}
+ if(c.d){const nm=DECN[c.d]||'Something';const btns=[];if(hero)btns.push({t:'Search it',fn:()=>sendUp('pitem',{k,hid:hero.h,act:'search'})});btns.push({t:'Close'});tvAsk(`${esc(c.d)} ${esc(nm)}`,esc(c.note||DECF[c.d]||'Nothing special about it.').replace(/\n/g,'<br>')+(hero?'':'<br><small>Walk a hero next to it to search it.</small>'),btns);return true}
  return false}
 function playerDeco(k,hid){const c=S.cells[k];if(!c)return;const[x,y]=P(k),a=heroNear(x,y,hid);if(!a)return;const what=(DECN[c.d]||'container').toLowerCase();if(springContainer(c,x,y,a,what))return;if(!c.hl||!c.hl.length){fx('banner',{h:`<b>${esc(a.n)} searches the ${esc(what)} and finds nothing.</b>`});return}const h=heroOf(a.h);h.inv=h.inv||[];for(const n of c.hl)h.inv.push({n});const msg=`${a.n} searches the ${(DECN[c.d]||'scenery').toLowerCase()} and finds ${c.hl.join(', ')}.`;delete c.hl;sel=a.id;logC(esc(msg));fx('banner',{h:`<b>${esc(msg)}</b>`});renderHeroes();changed()}
 
@@ -2970,7 +2970,7 @@ function setupTV(){
    const p=toCell(e),nx=Math.floor(p.x)-td.dx,ny=Math.floor(p.y)-td.dy,c0=S.cells[K(nx,ny)];
    if((nx!==td.t.x||ny!==td.t.y)&&c0&&c0.t!=='wall'&&!(c0.t==='door'&&!c0.open)&&S.fog[K(nx,ny)]){td.t.dir=Math.atan2(ny-td.t.y,nx-td.t.x);td.t.x=nx;td.t.y=ny}});
   const up=e=>{ptrs.delete(e.pointerId);if(pinch){if(ptrs.size<2)pinch=null;return}
-   if(pd){if(!pd.moved){const q=pd.p,k=K(Math.floor(q.x),Math.floor(q.y)),tk=psel&&S.tokens.find(o=>o.id===psel);if(tk){const R=reachMap(tk);if(R.dist.has(k)&&!R.occ.has(k)&&k!==K(tk.x,tk.y)){sendUp('pgo',{tid:tk.id,x:q.x,y:q.y})}else if(!tvInteract(q))toast(tk.caged?`${tk.n} is stuck`:`Too far. ${tk.n} has ${moveLeft(tk)} ft of movement left.`)}else if(!tvInteract(q)&&S.cells[k]&&S.fog[k])sendUp('ping',{x:q.x,y:q.y})}pd=null;return}
+   if(pd){if(!pd.moved){const q=pd.p,k=K(Math.floor(q.x),Math.floor(q.y)),tk=psel&&S.tokens.find(o=>o.id===psel);if(tk&&tapThing(q,tk)){}else if(tk){const R=reachMap(tk);if(R.dist.has(k)&&!R.occ.has(k)&&k!==K(tk.x,tk.y)){sendUp('pgo',{tid:tk.id,x:q.x,y:q.y})}else if(!tvInteract(q))toast(tk.caged?`${tk.n} is stuck`:`Too far. ${tk.n} has ${moveLeft(tk)} ft of movement left.`)}else if(!tvInteract(q)&&S.cells[k]&&S.fog[k])sendUp('ping',{x:q.x,y:q.y})}pd=null;return}
    if(!td)return;const t=td.t;if(td.moved&&td.can)sendUp('pmove',{tid:t.id,x:t.x,y:t.y});else if(!td.moved){if(td.own&&psel!==t.id&&!t.caged){psel=t.id;hbarMode='';renderHbar();toast(`Tap a glowing square to move ${t.n}. Tap ${t.n} again for the sheet.`)}else{psel=null;sheetId=t.h;renderSheet()}}else toast('Pick your hero at the top to move it');td=null};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
   cv.addEventListener('wheel',e=>{if(!IS_PLAY)return;e.preventDefault();if(pcam.follow==='table')unfollow();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top,wx=mx/pcam.z+pcam.x,wy=my/pcam.z+pcam.y;pcam.z=Math.max(10,Math.min(200,pcam.z*(e.deltaY<0?1.12:1/1.12)));pcam.x=wx-mx/pcam.z;pcam.y=wy-my/pcam.z},{passive:false});
@@ -3219,6 +3219,21 @@ if(!IS_TV){
  $('#dmspeed').addEventListener('change',e=>{S.opts=S.opts||{};S.opts.dmspeed=e.target.checked;changed()});
  setInterval(()=>renderSplitUI(false),1500);setTimeout(()=>renderSplitUI(true),200);
 }
+
+/* ---------- tap a chest, basket or coffin to walk over and open it ---------- */
+var tvPref=null,tapWait=null;
+function thingAt(x,y){const k=K(x,y),c=S.cells[k];if(!c||!S.fog[k])return null;
+ if(S.tokens.some(o=>o.item&&!o.hid&&x>=o.x&&x<o.x+(o.s||1)&&y>=o.y&&y<o.y+(o.s||1)))return'item';
+ if(c.d&&c.t!=='wall'&&(c.note||(c.hl&&c.hl.length)||c.lurk||c.trap||['⚰️','🛢️','📦','🧺','📚','📕','📜','🦴','🗿','🪦','🔮','⚗️','🧪','🥚','🗺️','🎒','🗡️','🛡️','🏹','⚔️'].includes(c.d)))return'deco';if(c.t==='door'&&!c.open&&!(c.sec&&!c.found))return'door';return null}
+function tapThing(q,tk){const x=Math.floor(q.x),y=Math.floor(q.y);if(!thingAt(x,y)||tk.dead)return false;
+ const near=t=>Math.max(Math.max(0,t.x-x,x-(t.x+t.s-1)),Math.max(0,t.y-y,y-(t.y+t.s-1)))<=1;
+ const open=()=>{tvPref=tk.h;try{tvInteract(q)}finally{tvPref=null}};
+ if(near(tk)){open();return true}
+ const R=reachMap(tk);let best=null,bd=1e9;for(const[k2,d]of R.dist){if(R.occ.has(k2))continue;const[a,b]=P(k2);if(Math.max(Math.abs(a-x),Math.abs(b-y))!==1||(a===x&&b===y))continue;if(d<bd){bd=d;best=[a,b]}}
+ if(!best){open();return true}
+ sendUp('pgo',{tid:tk.id,x:best[0]+.5,y:best[1]+.5});clearInterval(tapWait);const id=tk.id,T0=Date.now();
+ tapWait=setInterval(()=>{const t=S.tokens.find(o=>o.id===id);if(!t||Date.now()-T0>8000){clearInterval(tapWait);return}if(!t.walk&&near(t)){clearInterval(tapWait);tvPref=t.h;try{tvInteract(q)}finally{tvPref=null}}},200);
+ return true}
 /* ---------- boot ---------- */
 function starter(){
  S=blank();
