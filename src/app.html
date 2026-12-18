@@ -496,6 +496,7 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
   <section data-tab="players">
    <h2>Remote players</h2>
    <div class="row"><label><input type="checkbox" id="popen" checked> Players can open unlocked doors themselves</label></div>
+   <div class="row"><label><input type="checkbox" id="autorev" checked> Reveal rooms as heroes walk into them</label></div>
    <div class="row"><label><input type="checkbox" id="anyhero"> Players can control any hero (normally each player picks one, and you can give more under Heroes)</label></div>
    <p id="livestat">Live sharing turns on when this page is opened from claude.ai.</p>
    <p>Share this page with your players from its Share menu and give them permission to interact. When they open it, they get the player view: they can look around, pick their hero, move it, read their sheet and roll dice.</p>
@@ -841,7 +842,7 @@ function stamp(m,ox,oy,name,hid=hidden(),noUndo,force){
   S.cells[wk]={...c,r:id}}
  for(const k in m.cells){const c=m.cells[k];if(c.d&&TREASURE[c.d]){const[x,y]=P(k),wk=K(x+ox,y+oy);if(S.cells[wk]&&S.cells[wk].d===c.d){delete S.cells[wk].d;spawnItem(TREASURE[c.d](),x+ox,y+oy).e=c.d}}}
  S.rooms.push({id,n:roomName(name),x:ox,y:oy,w:m.w,h:m.h});roomLootGen(S.rooms[S.rooms.length-1]);
- for(const k in m.cells){const c=m.cells[k];if(c.d==='🌀'||c.d==='🪜'){const[x,y]=P(k),wk=K(x+ox,y+oy);if(S.cells[wk]&&S.cells[wk].d===c.d){delete S.cells[wk].d;const t={id:S.nid++,e:c.d,n:c.d==='🌀'?'Portal':'Ladder down',s:1,x:x+ox,y:y+oy,hid:false,enter:0,link:{k:c.d==='🌀'?'portal':'down',to:null,map:null}};S.tokens.push(t);autoLink(t)}}}
+ for(const k in m.cells){const c=m.cells[k];if(c.d==='🌀'||c.d==='🪜'){const[x,y]=P(k),wk=K(x+ox,y+oy);if(S.cells[wk]&&S.cells[wk].d===c.d){delete S.cells[wk].d;const t={id:S.nid++,e:c.d,n:linkName(c.d==='🌀'?'Portal':'Ladder down',x+ox,y+oy,name),s:1,x:x+ox,y:y+oy,hid:false,enter:0,link:{k:c.d==='🌀'?'portal':'down',to:null,map:null}};S.tokens.push(t);autoLink(t)}}}
  if(!hid)reveal(roomKeys(id),noUndo?1:now());
  changed();return id;
 }
@@ -943,7 +944,7 @@ function addToken(cr,x,y){
  undoPush();
  const s=$('#size').value==='auto'?cr.s:+$('#size').value,off=Math.floor((s-1)/2);
  const t={id:S.nid++,e:cr.e,n:cr.n,c:cr.c||'',k:cr.k||'',dir:Math.PI/2,x:x-off,y:y-off,s,hid:cr.h?false:(hidden()||!S.fog[K(x,y)]),enter:0,m:cr.m||''};if(cr.h)t.h=cr.h;if(cr.trap){t.trap={...cr.trap,armed:true};t.hid=false}if(cr.ov){t.ov=JSON.parse(JSON.stringify(cr.ov));t.hp=t.mhp=cr.ov.mhp}else if(t.m&&S.monOv&&S.monOv[t.m]){t.hp=t.mhp=S.monOv[t.m].mhp}if(cr.hp){t.hp=cr.hp;t.mhp=cr.hp}
- if(cr.link){t.link={k:cr.link,to:null,map:null};t.hid=false}
+ if(cr.link){t.link={k:cr.link,to:null,map:null};t.hid=false;t.n=linkName(cr.n,x,y)}
  if(!cr.link&&!cr.h&&!cr.trap&&!cr.m&&ITEMISH.has(cr.e)){t.item=true;t.loot=[{n:TREASURE[cr.e]?TREASURE[cr.e]():cr.n}];t.n=t.loot[0].n;t.hid=false}
  if(recId&&!t.h&&!t.trap&&!t.link){t.hid=true;recordShowSilent(t.id)}
  if(!t.hid&&$('#dramatic').checked&&s>=2)t.enter=now();
@@ -1573,9 +1574,9 @@ function goTo(t,x,y,quiet){if(t.caged){if(!quiet)toast(`${t.n} is stuck and can'
  let stop=path.length-1;for(let i=1;i<path.length;i++)if(trapOn(t,path[i][0],path[i][1])){stop=i;break}
  const pth=path.slice(0,stop+1);undoPush();if(S.init&&S.init.on)t.mv=(t.mv||0)+(pth.length-1)*5;
  t.walk={at:now(),path:pth};const id=t.id,end=pth[pth.length-1];changed();
- later(()=>{const x2=S.tokens.find(o=>o.id===id);if(!x2||!x2.walk)return;x2.x=end[0];x2.y=end[1];delete x2.walk;const tr=trapOn(x2,x2.x,x2.y);if(tr)springTrap(tr,x2);linkCheck(x2);changed()},(pth.length-1)/6*1000+150);
+ later(()=>{const x2=S.tokens.find(o=>o.id===id);if(!x2||!x2.walk)return;x2.x=end[0];x2.y=end[1];delete x2.walk;const tr=trapOn(x2,x2.x,x2.y);if(tr)springTrap(tr,x2);heroMoved(x2);linkCheck(x2);changed()},(pth.length-1)/6*1000+150);
  return true}
-function checkTrapAt(t){const tr=trapOn(t,t.x,t.y);if(tr)springTrap(tr,t);linkCheck(t)}
+function checkTrapAt(t){heroMoved(t);const tr=trapOn(t,t.x,t.y);if(tr)springTrap(tr,t);linkCheck(t)}
 function springTrap(tr,v){const T0=tr.trap;T0.armed=false;T0.sprung=now();sel=v.id;let msg=`${v.n} triggers a ${tr.n}!`,res='';
  if(T0.k==='cage'){v.caged={dc:T0.dc||15,k:'cage'};res='A cage slams down around them.'}
  else if(T0.k==='alarm'){res='A bell rings out.'}
@@ -1689,7 +1690,7 @@ function tplBuild(id){
   ROOMS.cellar=place('Prison',74,74,{door:[]},{name:'Tower cellar'});
   ROOMS.cave=place('Cave',114,26,{w:16,h:12},{name:'Cave mouth'});ROOMS.grotto=place('Mushroom grotto',132,18);ROOMS.lair=place('Spider lair',132,34);
   passRoom();corr(109,ry(109),116,32,'cave',false);link(ROOMS.cave,ROOMS.grotto,'cave');link(ROOMS.cave,ROOMS.lair,'cave');
-  const tw=S.rooms.find(r=>r.id===ROOMS.tower),ce=S.rooms.find(r=>r.id===ROOMS.cellar);const L1={id:S.nid++,e:'🪜',n:'Ladder down',s:1,x:tw.x+2,y:tw.y+2,hid:false,enter:0,link:{k:'down',to:null,map:null}},L2={id:S.nid++,e:'🪜',n:'Ladder up',s:1,x:ce.x+2,y:ce.y+2,hid:false,enter:0,link:{k:'up',to:null,map:null}};L1.link.to=L2.id;L2.link.to=L1.id;S.tokens.push(L1,L2);
+  const tw=S.rooms.find(r=>r.id===ROOMS.tower),ce=S.rooms.find(r=>r.id===ROOMS.cellar);const L1={id:S.nid++,e:'🪜',n:'Ladder down (Ruined watchtower)',s:1,x:tw.x+2,y:tw.y+2,hid:false,enter:0,link:{k:'down',to:null,map:null}},L2={id:S.nid++,e:'🪜',n:'Ladder up (Tower cellar)',s:1,x:ce.x+2,y:ce.y+2,hid:false,enter:0,link:{k:'up',to:null,map:null}};L1.link.to=L2.id;L2.link.to=L1.id;S.tokens.push(L1,L2);
   S.tokens.push({id:S.nid++,e:'🔥',n:'Campfire',s:1,x:30,y:ry(30)-4,hid:false,enter:0});for(const[dx,dy]of[[-2,-2],[2,-2]]){const c=S.cells[K(30+dx,ry(30)-4+dy)];if(c)c.d='⛺'}
   for(const k in S.cells){const c=S.cells[k];if(c.r===g||((c.t==='wall'||c.t==='door')&&(c.r===ROOMS.inn||c.r===ROOMS.tower)))S.fog[k]=1}
   mon('commoner',9,43,false,'Innkeeper Bram');mon('commoner',12,45,false);mon('scout',29,ry(29)-2,false,'Ranger Tess');
@@ -2134,8 +2135,8 @@ function renderCard(){
  if(t.trap){const key=JSON.stringify(['t',t.trap,t.n]);if(key===cardKey&&!card.hidden)return;cardKey=key;card.hidden=false;const def=TRAPS.find(x=>x.k===t.trap.k)||{};
   card.innerHTML=`<div class="ch"><div><b>${esc(t.e+' '+t.n)}</b><small>${t.trap.armed?'Armed. Players can\'t see it.':'Sprung'}</small></div><button data-c="close" aria-label="Close">×</button></div><p>${esc(def.info||'')}</p><div class="row2">${t.trap.armed?'':'<button data-c="rearm">Re-arm it</button>'}<button data-c="tdel">Remove trap</button></div>`;return}
  if(t.link){const key=JSON.stringify(['l',t.link,t.n,mapsGet().length,linkToks().length]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;
-  const here=linkToks().filter(o=>o!==t),cur=sMapId(),maps=mapsGet().filter(m=>m.id!==cur),v=t.link.map&&t.link.map!==cur?'m:'+t.link.map:t.link.to?'t:'+t.link.to:'';
-  card.innerHTML=`<div class="ch"><div><b>${esc(t.n)}</b><small>${t.link.k==='portal'?'Portal':/^s/.test(t.link.k)?'Stairs':'Ladder'}</small></div><button data-c="close" aria-label="Close">×</button></div><label class="note">Leads to <select data-c="lto"><option value="">Nowhere yet</option>${here.length?`<optgroup label="On this map">${here.map(o=>`<option value="t:${o.id}"${v==='t:'+o.id?' selected':''}>${esc(o.n)}${roomOfTok(o)?' in '+esc(roomOfTok(o)):''}</option>`).join('')}</optgroup>`:''}${maps.length?`<optgroup label="Another map">${maps.map(m=>`<option value="m:${esc(m.id)}"${v==='m:'+m.id?' selected':''}>${esc(m.n)}</option>`).join('')}</optgroup>`:''}</select></label><p class="mut">When a hero steps on it, the whole party ${esc(LVERB[t.link.k]||'goes through')} and comes out at the other end.${t.link.map?' On another map they arrive at its matching ladder, stairs or portal, or in its first room.':''}</p><label class="note">Name <input data-c="lname" value="${esc(t.n)}"></label><div class="row2"><button data-c="lgo">Send the party now</button>${v.startsWith('t:')?'<button data-c="lback">Link both ways</button>':''}</div>`;return}
+  const here=linkToks().filter(o=>o!==t),cur=sMapId(),maps=mapsGet().filter(m=>m.id!==cur),v=t.link.map&&t.link.map!==cur?'m:'+t.link.map+(t.link.to?':'+t.link.to:''):t.link.to?'t:'+t.link.to:'';
+  card.innerHTML=`<div class="ch"><div><b>${esc(t.n)}</b><small>${t.link.k==='portal'?'Portal':/^s/.test(t.link.k)?'Stairs':'Ladder'}</small></div><button data-c="close" aria-label="Close">×</button></div><label class="note">Leads to <select data-c="lto"><option value="">Nowhere yet</option>${here.length?`<optgroup label="On this map">${here.map(o=>`<option value="t:${o.id}"${v==='t:'+o.id?' selected':''}>${esc(o.n)}${roomOfTok(o)?' in '+esc(roomOfTok(o)):''}</option>`).join('')}</optgroup>`:''}${maps.map(m=>{const ls=otherLinks(m.id);return`<optgroup label="${esc(m.n)}">${ls.map(o=>`<option value="m:${esc(m.id)}:${o.id}"${v==='m:'+m.id+':'+o.id?' selected':''}>${esc(o.n)}${o.room?' in '+esc(o.room):''}</option>`).join('')}<option value="m:${esc(m.id)}"${v==='m:'+m.id?' selected':''}>${esc(m.n)}: ${ls.length?'any matching spot':'its first room'}</option></optgroup>`}).join('')}</select></label><p class="mut">When a hero steps on it, the whole party ${esc(LVERB[t.link.k]||'goes through')} and comes out at the other end.${t.link.map?' On another map they arrive at its matching ladder, stairs or portal, or in its first room.':''}</p><label class="note">Name <input data-c="lname" value="${esc(t.n)}"></label><div class="row2"><button data-c="lgo">Send the party now</button>${v.startsWith('t:')||/^m:[^:]+:\d+$/.test(v)?'<button data-c="lback">Link both ways</button>':''}</div>`;return}
  if(t.h){const h=heroOf(t.h);if(h){const key=JSON.stringify(['h',h,cardLog[0],t.caged,S.tokens.filter(v=>v.caged).map(v=>v.id+':'+v.x+','+v.y)]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;cardKey=key;card.hidden=false;
   card.innerHTML=`<div class="ch"><div><b>${esc(h.n)}</b><small>${esc(h.cls||'Hero')}</small></div><button data-c="close" aria-label="Close">×</button></div>${cageHTML(t,false)}${cardLog.length?`<div class="log">${cardLog.map(l=>`<div>${l}</div>`).join('')}</div>`:''}<div class="row2"><input id="hpamt" type="number" inputmode="numeric" min="0" placeholder="Amount" aria-label="Hit points"><button data-c="hurt">Damage</button><button data-c="heal">Heal</button></div>`+sheetHTML(h,true)+(casterSC(t)?spellsHTML(casterSC(t)):'')+'<p class="mut">Edit the full sheet under Heroes in the side panel.</p>';return}}
  const m=monOf(t),ef=m&&effM(t,m),key=JSON.stringify([t.caged,t.cond,S.tokens.filter(v=>v.caged).map(v=>v.id+':'+v.x+','+v.y),tokPic(t),t.su,Object.keys(SPL).length>0,t.id,t.n,t.ov,editId,S.monOv&&m&&S.monOv[m.i],t.hp,t.dead,t.looted,t.loot,cardLog[0],cardLog.length,!!m]);
@@ -2524,11 +2525,11 @@ const LVERB={portal:'steps into the portal',up:'climbs the ladder',down:'climbs 
 function linkToks(st){return(st||S).tokens.filter(t=>t.link)}
 function autoLink(t){const o=linkToks().filter(x=>x!==t&&x.link.k===LOPP[t.link.k]&&!x.link.to&&!x.link.map);if(o.length===1){o[0].link.to=t.id;t.link.to=o[0].id;toast(`Linked to ${o[0].n}. Change it on its card.`)}}
 function linkCheck(t){if(!t||!t.h||t.trav)return;const L=S.tokens.find(o=>o.link&&!o.hid&&o.x===t.x&&o.y===t.y);if(L)travel(L,t)}
-function travel(L,who){const lk=L.link;let tg=null;if(lk.map&&lk.map!==sMapId())tg={map:lk.map};else{const o=S.tokens.find(x=>x.id===lk.to&&x.link);if(o)tg={tok:o}}
+function travel(L,who){const lk=L.link;let tg=null;if(lk.map&&lk.map!==sMapId())tg={map:lk.map,tid:lk.to||null};else{const o=S.tokens.find(x=>x.id===lk.to&&x.link);if(o)tg={tok:o}}
  if(!tg){toast(`${L.n} doesn't lead anywhere yet. Pick where it goes on its card.`);return}
  const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit&&!t.hid),T0=now();hs.forEach(t=>{t.trav={at:T0,k:lk.k,x:L.x,y:L.y};delete t.arr;delete t.walk});
  fx('travel',{k:lk.k,x:L.x,y:L.y,h:`<b>${esc(who?who.n:'The party')} ${LVERB[lk.k]||'goes through'}</b><small>The party follows${tg.map?' to '+esc(mapName(tg.map)):''}.</small>`});changed();
- const ids=hs.map(t=>t.id);later(()=>{if(tg.tok)arriveAt(tg.tok,ids,lk.k);else crossMap(tg.map,lk.k,ids)},1200)}
+ const ids=hs.map(t=>t.id);later(()=>{if(tg.tok)arriveAt(tg.tok,ids,lk.k);else crossMap(tg.map,lk.k,ids,tg.tid)},1200)}
 function spotsNear(x0,y0,n,avoid){const out=[],seen=new Set([K(x0,y0)]),q=[[x0,y0]],taken=new Set(S.tokens.filter(o=>!o.exit&&!o.item&&!o.trap&&!avoid.includes(o.id)).map(o=>K(o.x,o.y)));
  while(q.length&&out.length<n&&seen.size<4000){const[x,y]=q.shift();for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const nx=x+i,ny=y+j,k=K(nx,ny);if(seen.has(k))continue;seen.add(k);if(!passCell(nx,ny))continue;q.push([nx,ny]);if(!taken.has(k))out.push([nx,ny])}}
  while(out.length<n)out.push([x0,y0]);return out.slice(0,n)}
@@ -2536,7 +2537,7 @@ function arriveAt(tgt,ids,k){const hs=ids.map(id=>S.tokens.find(o=>o.id===id)).f
  hs.forEach((t,i)=>{t.x=sp[i][0];t.y=sp[i][1];delete t.trav;t.arr={at:T0+i*150,k};disp.delete(t.id)});
  reveal(flood(tgt.x,tgt.y));const c=S.cells[K(tgt.x,tgt.y)],r=c&&S.rooms.find(o=>o.id===c.r);if(r&&r.n!=='Passages')fitRoom(r);else{S.tv.x=Math.round(tgt.x-visCols()/2);S.tv.y=Math.round(tgt.y-visRows()/2)}
  fx('arrive',{x:tgt.x,y:tgt.y,k});changed()}
-function crossMap(id,k,ids){const from=sMapId(),moving=ids.map(i=>S.tokens.find(o=>o.id===i)).filter(Boolean);
+function crossMap(id,k,ids,tid){const from=sMapId(),moving=ids.map(i=>S.tokens.find(o=>o.id===i)).filter(Boolean);
  const ns=loadMapState(id);if(!ns||!ns.cells){moving.forEach(t=>delete t.trav);changed();return toast('That map is empty. Build it first.')}
  S.tokens=S.tokens.filter(t=>!moving.includes(t));
  const live=bgLive&&S===bgLive.S;
@@ -2545,7 +2546,7 @@ function crossMap(id,k,ids){const from=sMapId(),moving=ids.map(i=>S.tokens.find(
  else{switchMap(id)}
  S.tokens=S.tokens.filter(t=>!t.h);fixNid();const T0=now();
  for(const t of moving){t.id=S.nid++;delete t.trav;delete t.walk;t.arr={at:T0,k};S.tokens.push(t)}
- const opp=LOPP[k];const arr=S.tokens.find(t=>t.link&&t.link.map===from)||S.tokens.find(t=>t.link&&t.link.k===opp)||S.tokens.find(t=>t.link);
+ const opp=LOPP[k];const arr=(tid&&S.tokens.find(t=>t.id===tid&&t.link))||S.tokens.find(t=>t.link&&t.link.map===from)||S.tokens.find(t=>t.link&&t.link.k===opp)||S.tokens.find(t=>t.link);
  if(arr)arriveAt(arr,moving.map(t=>t.id),k);
  else{const r=S.rooms.find(o=>o.n!=='Passages');const cx=r?Math.floor(r.x+r.w/2):0,cy=r?Math.floor(r.y+r.h/2):0;const sp=spotsNear(cx,cy,moving.length,[]);moving.forEach((t,i)=>{t.x=sp[i][0];t.y=sp[i][1]});if(r){reveal(roomKeys(r.id));fitRoom(r)}}
  pushTV();changed();toast(`The party arrives on ${mapName(id)}`)}
@@ -2866,9 +2867,9 @@ $('#astop').addEventListener('click',()=>{if(AST.ctl)AST.ctl.abort()});
 $('#aclear').addEventListener('click',()=>{if(AST.busy)return;AST.turns=[];astRender()});
 card.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=S.tokens.find(o=>o.id===sel);if(!t||!t.link)return;
  if(b.dataset.c==='lgo'){const h=S.tokens.find(o=>o.h&&!o.dead&&!o.hid);if(!h)return toast('Put a hero on the map first');travel(t,h)}
- if(b.dataset.c==='lback'){const o=S.tokens.find(x=>x.id===t.link.to);if(o&&o.link){o.link.to=t.id;o.link.map=null;changed();cardKey='';renderCard();toast('Linked both ways')}}});
+ if(b.dataset.c==='lback'){if(t.link.map&&t.link.map!==sMapId()){if(linkBackOther(t))toast('Linked both ways');cardKey='';renderCard();return}const o=S.tokens.find(x=>x.id===t.link.to);if(o&&o.link){o.link.to=t.id;o.link.map=null;changed();cardKey='';renderCard();toast('Linked both ways')}}});
 card.addEventListener('change',e=>{const el=e.target,t=S.tokens.find(o=>o.id===sel);if(!t)return;
- if(el.dataset.c==='lto'&&t.link){const v=el.value;undoPush();t.link.to=null;t.link.map=null;if(v.startsWith('t:'))t.link.to=+v.slice(2);if(v.startsWith('m:'))t.link.map=v.slice(2);el.blur();cardKey='';changed();renderCard();toast(v?'Linked':'Unlinked')}
+ if(el.dataset.c==='lto'&&t.link){const v=el.value;undoPush();t.link.to=null;t.link.map=null;if(v.startsWith('t:'))t.link.to=+v.slice(2);if(v.startsWith('m:')){const[mid,tid]=v.slice(2).split(':');t.link.map=mid;if(tid)t.link.to=+tid}el.blur();cardKey='';changed();renderCard();toast(v?'Linked':'Unlinked')}
  if(el.dataset.c==='lname'){t.n=el.value.trim().slice(0,40)||t.n;changed()}
  if(el.dataset.c==='note'){t.note=el.value.slice(0,1500);changed();toast('Saved. Players can read it when they tap it.')}});
 card.addEventListener('focusin',e=>{if(e.target.id==='lootin'&&!$('#lootlist').options.length)$('#lootlist').innerHTML=[...WPN(),'Shield','Leather armor','Chain shirt','Chain mail','Plate armor','Potion of healing','Potion of greater healing','Spell scroll','Rope (50 ft)','Torch','Rations (5 days)','Thieves\' tools','Iron key','Old map','Sealed letter','Silver ring worth 25 gp','Gem worth 50 gp','Holy water','Antitoxin'].map(n=>`<option value="${esc(n)}">`).join('')});
@@ -3076,6 +3077,13 @@ function placeGhost(more){if(!ghost||!ghost.at)return;const L=ROOMLOOT[baseName(
  try{stamp(ghost.m,ghost.at.x,ghost.at.y,ghost.n)}finally{stampLoot=null}
  if(ghost.src&&ghost.src.cave){let b=mat(ghost.src);for(let i=0;i<(ghost.rot||0)%4;i++)b=rotMat(b);ghost.base=b;ghostBuild()}
  if(more||placeMore){ghost.at=null;if(ghost.loot==='pick'&&L)ghost.items=L.f().join(', ');$('#hint').innerHTML=hintFor();toast('Room built. Tap where the next one goes.')}else{setTool('select');toast('Room built')}}
+/* ---------- named links, auto reveal ---------- */
+function linkName(base,x,y,roomN){base=String(base||'Link').replace(/ \d+$/,'');const used=new Set(S.tokens.filter(t=>t.link).map(t=>t.n));const c=S.cells[K(x,y)],r=c&&S.rooms.find(o=>o.id===c.r);const rn=roomN||(r&&r.n!=='Passages'?r.n:'');
+ let n=rn?`${base} (${rn})`:base;if(!used.has(n))return n;for(let i=2;i<99;i++){const m=`${n} ${i}`;if(!used.has(m))return m}return n}
+function otherLinks(mid){const st=bgLive&&bgLive.id===mid?bgLive.S:loadMapState(mid);if(!st||!st.tokens)return[];return st.tokens.filter(t=>t.link).map(t=>{const c=(st.cells||{})[K(t.x,t.y)],r=c&&(st.rooms||[]).find(o=>o.id===c.r);return{id:t.id,n:t.n,room:r&&r.n!=='Passages'&&!t.n.includes(r.n)?r.n:''}})}
+function linkBackOther(t){const mid=t.link.map,live=bgLive&&bgLive.id===mid,st=live?bgLive.S:loadMapState(mid);if(!st)return false;const o=(st.tokens||[]).find(x=>x.id===t.link.to&&x.link);if(!o){toast('Pick a ladder or portal on that map first');return false}o.link.to=t.id;o.link.map=sMapId();if(live){changed();pushTV()}else saveMapState(mid,st);return true}
+function heroMoved(t){if(!t||!t.h||(S.opts||{}).autoreveal===false)return;const f=flood(t.x,t.y);for(const k of f)if(!S.fog[k]){reveal(f);return}}
+if(!IS_TV){$('#autorev').addEventListener('change',e=>{S.opts=S.opts||{};S.opts.autoreveal=e.target.checked;changed()});setTimeout(()=>{$('#autorev').checked=(S.opts||{}).autoreveal!==false},120)}
 /* ---------- boot ---------- */
 function starter(){
  S=blank();
