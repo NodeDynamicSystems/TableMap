@@ -13,9 +13,20 @@
   var KEY = 'tm-game';
   var ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   function getGame() { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } }
-  function setGame(g) { try { if (g) localStorage.setItem(KEY, JSON.stringify(g)); else localStorage.removeItem(KEY); } catch (e) {} }
+  function setGame(g) { try { if (g) { localStorage.setItem(KEY, JSON.stringify(g)); sessionStorage.setItem('tm-go', '1'); rememberGame(g); } else { localStorage.removeItem(KEY); sessionStorage.removeItem('tm-go'); } } catch (e) {} }
+  function gamesGet() { try { return JSON.parse(localStorage.getItem('tm-games') || '[]'); } catch (e) { return []; } }
+  function rememberGame(g) {
+    var list = gamesGet().filter(function (x) { return !(x.code === g.code && x.role === g.role && !!x.offline === !!g.offline && (x.save || '') === (g.save || '')); });
+    var sv = ''; try { sv = localStorage.getItem('tm-save') || ''; } catch (e) {}
+    var saves = []; try { saves = JSON.parse(localStorage.getItem('tm-saves') || '[]'); } catch (e) {}
+    var sn = (saves.find(function (v) { return v.id === sv; }) || {}).n || 'Main save';
+    list.unshift({ code: g.code || '', role: g.role, name: g.name || '', offline: !!g.offline, save: g.role === 'dm' ? sv : '', sn: g.role === 'dm' ? sn : '', at: Date.now() });
+    try { localStorage.setItem('tm-games', JSON.stringify(list.slice(0, 12))); } catch (e) {}
+  }
   function reloadTo(h) { try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) { location.hash = h; } location.reload(); }
   var game = getGame(), hash = location.hash;
+  var went = false; try { went = sessionStorage.getItem('tm-go') === '1'; } catch (e) {}
+  if (!went && hash !== '#tv') game = null;
   window.TM_ME = { name: (game && game.name) || '', code: (game && game.code) || '' };
 
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
@@ -146,7 +157,8 @@
       '#lobby .link{background:none;border:0;color:#b9afc4;text-decoration:underline;min-height:40px;font-weight:600}' +
       '</style>');
     var ui = el('<div id="lobby" role="dialog" aria-label="Start or join a game"><div class="lb">' +
-      '<h1>Table Map</h1><p class="sub">One dungeon master. Everyone else joins with a code.</p>' +
+      '<h1>Table Map</h1><p class="sub">Pick a game to play, or start a new one.</p>' +
+      '<div class="card" id="lgames" hidden><b>Your games</b><div id="lglist" style="display:grid;gap:8px"></div></div>' +
       '<div class="card"><label>Your name<input id="lname" autocomplete="nickname" maxlength="30" placeholder="Vincent"></label></div>' +
       '<div class="card"><button class="pri" id="lhost">Host a game (I\'m the DM)</button><small>You run the map and get an invite code to share.</small>' +
       '<label>Save<select id="lsave"></select></label><label>New save name (optional)<input id="lsnew" maxlength="40" placeholder="Friday group"></label>' +
@@ -161,6 +173,22 @@
     var $ = function (s) { return ui.querySelector(s); };
     try { $('#lname').value = localStorage.getItem('tm-name') || ''; } catch (e) {}
     var busy = false;
+    var gl = gamesGet();
+    if (gl.length) {
+      $('#lgames').hidden = false;
+      $('#lglist').innerHTML = gl.map(function (g, i) {
+        var what = g.role === 'dm' ? 'DM · ' + esc(g.sn || 'Main save') + (g.offline ? ' · this device only' : ' · code ' + esc(g.code)) : (g.role === 'codm' ? 'Co-DM' : g.role === 'table' ? 'Table screen' : 'Player') + ' · code ' + esc(g.code);
+        return '<div style="display:grid;grid-template-columns:1fr auto auto;gap:6px;align-items:center"><div><b>' + esc(g.role === 'dm' ? (g.sn || 'Main save') : (g.name || 'Player') + ' in ' + g.code) + '</b><br><small>' + what + '</small></div><button class="pri" data-g="' + i + '" style="min-height:44px;padding:0 14px">Play</button><button data-gx="' + i + '" aria-label="Forget this game" style="min-height:44px;padding:0 12px">✕</button></div>';
+      }).join('');
+      $('#lglist').addEventListener('click', function (e) {
+        var b = e.target.closest('[data-g],[data-gx]'); if (!b) return;
+        if (b.dataset.gx) { var l = gamesGet(); l.splice(+b.dataset.gx, 1); try { localStorage.setItem('tm-games', JSON.stringify(l)); } catch (er) {} b.parentNode.remove(); return; }
+        var g = gl[+b.dataset.g]; if (!g) return;
+        if (g.role === 'dm') { try { if (g.save) localStorage.setItem('tm-save', g.save); else localStorage.removeItem('tm-save'); } catch (er) {} }
+        var gg = g.offline ? { role: 'dm', offline: true, name: g.name } : { code: g.code, role: g.role, name: g.name };
+        setGame(gg); reloadTo(g.role === 'dm' ? '' : g.role === 'codm' ? '#codm' : g.role === 'table' ? '#table' : '#play');
+      });
+    }
     var saves = []; try { saves = JSON.parse(localStorage.getItem('tm-saves') || '[]'); } catch (e) {}
     if (!saves.some(function (v) { return v.id === ''; })) saves.unshift({ id: '', n: 'Main save' });
     var curSave = ''; try { curSave = localStorage.getItem('tm-save') || ''; } catch (e) {}
@@ -221,6 +249,7 @@
   }
 
   /* ---------- in-game bar: invite code, players, leave ---------- */
+  function home() { try { sessionStorage.removeItem('tm-go'); } catch (e) {} reloadTo(''); }
   function leave() {
     if (!confirm(game.role === 'dm' ? 'Leave this game? Your maps stay on this device. Players stay connected to the code until you host again.' : 'Leave this game?')) return;
     setGame(null); reloadTo('');
@@ -257,6 +286,10 @@
       var ph = document.getElementById('playhere'); if (ph) ph.textContent = 'Player view (AirPlay it to a TV)';
     }
     if (online && !game && hash !== '#tv') showLobby();
+    if (game && hash !== '#tv' && !document.getElementById('tmhome')) {
+      var hb = el('<button type="button" id="tmhome" aria-label="Home: switch game" style="position:fixed;left:8px;bottom:8px;z-index:70;min-height:40px;border-radius:999px;border:1px solid #4a4252;background:rgba(20,16,24,.85);color:#fff;padding:0 12px;font:600 14px sans-serif">🏠 Games</button>');
+      document.body.appendChild(hb); hb.addEventListener('click', function () { if (confirm('Go back to the game list? This game stays saved.')) home(); });
+    }
     drawBar();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onReady); else onReady();
