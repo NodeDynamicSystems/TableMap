@@ -388,6 +388,7 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
 }
 #hint button.hdone{background:#3fd0b6;color:#0b1d1a;border-color:transparent}
 #itemrow input{flex:1;min-width:0}
+#selbar .sur{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}#selbar .sur input{max-width:200px}
 </style>
 
 <header>
@@ -562,7 +563,7 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
  <section><h3>Safety nets</h3><p>Everything saves by itself. <b>Undo</b> takes back mistakes. <b>Hold changes</b> lets you build in secret and push it to the TV when ready. <b>Blackout TV</b> hides everything.</p></section>
  </div></div></div>
 <div id="toast" role="status"></div>
-<datalist id="spelllist"></datalist><datalist id="lootlist"></datalist>
+<datalist id="spelllist"></datalist><datalist id="lootlist"></datalist><datalist id="monlist"></datalist>
 
 <script>
 {
@@ -1817,6 +1818,7 @@ function cell(c,o,x,y,sx,sy,z){
  if(o.t==='door'&&o.lock&&!o.open&&z>10){const lx=sx+z*.5,ly=sy+z*.5,r=z*.14;c.save();c.strokeStyle='#d9b45a';c.lineWidth=Math.max(1.5,z*.04);c.beginPath();c.arc(lx,ly-r*.4,r*.6,Math.PI,0);c.stroke();c.fillStyle='#c9a23a';c.fillRect(lx-r*.8,ly-r*.4,r*1.6,r*1.3);c.fillStyle='#1a1408';c.fillRect(lx-r*.12,ly,r*.24,r*.5);c.restore()}
  if(o.t==='door'&&o.sec&&!DRAWPL){c.save();c.fillStyle='#b48cff';c.font=`800 ${Math.max(10,z*.32)}px "Alegreya Sans",sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('S',sx+z*.5,sy+z*.5);c.restore()}
  c.strokeStyle='rgba(0,0,0,.22)';c.lineWidth=1;c.strokeRect(sx+.5,sy+.5,z,z);
+ if(!DRAWPL&&(o.lurk||o.trap)&&o.d&&z>10){c.save();c.fillStyle='#e24a4a';c.beginPath();c.arc(sx+z*.85,sy+z*.15,Math.max(5,z*.14),0,7);c.fill();c.fillStyle='#fff';c.font=`800 ${Math.max(8,z*.2)}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('!',sx+z*.85,sy+z*.16);c.restore()}
  if(o.d==='🌲'||o.d==='🌳'){TREES.push([sx,sy,z,o.d,x,y]);return}
  if(o.d==='🔥'){drawFire(c,sx+z/2,sy+z*.58,z*.3,now(),hs(x,y)*10,true);return}
  if(o.d==='🕯️'){drawCandle(c,sx+z/2,sy+z*.62,z*.5,now(),hs(x,y)*10);return}
@@ -1884,6 +1886,7 @@ function draw(cv,mode){
    c.font=`${z*.7}px ${EMO}`;c.textAlign='center';c.textBaseline='middle';c.fillText(t.e,cx,cy);
    if(!lt){const tw=(Math.sin(T/280+t.id)+1)/2;c.fillStyle=`rgba(255,225,110,${.4+.6*tw})`;star(c,cx+z*.3,cy-z*.28,z*.1*(.6+tw*.6))}
    if(!pl&&lt){c.font='700 11px "Alegreya Sans",sans-serif';c.fillStyle='#e8b923';c.fillText('Looted',cx,cy+z*.45)}
+   if(!pl&&(t.lurk||t.trap)){c.fillStyle='#e24a4a';c.beginPath();c.arc(cx+z*.35,cy-z*.32,Math.max(5,z*.14),0,7);c.fill();c.fillStyle='#fff';c.font=`800 ${Math.max(8,z*.2)}px system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('!',cx+z*.35,cy-z*.31)}
    if(!pl&&t.id===sel){c.strokeStyle='#3fd0b6';c.lineWidth=2;c.strokeRect(SX(t.x)+1,SY(t.y)+1,z-2,z-2)}
    c.restore();continue}
   const gp=pl&&!t.exit?(disp.get(t.id)||t):t;
@@ -2016,13 +2019,13 @@ function renderSel(){
  if(dc&&dc.t==='door'){b.hidden=false;
   if(lockMode){const hs=(S.heroes||[]),ms=S.tokens.filter(o=>!o.h&&!o.item&&!o.trap&&!o.link&&!o.dead&&(o.m||!isObjTok(o)));b.innerHTML=`<span>Lock with</span><input id="lockname" value="${esc(nextKeyName())}" aria-label="Key name"><select id="lockgive" aria-label="Who has the key"><option value="">I'll hand out the key myself</option><option value="map">Drop the key somewhere on the map</option>${hs.length?`<optgroup label="A hero carries it">${hs.map(h=>`<option value="h:${h.id}">${esc(h.n)}</option>`).join('')}</optgroup>`:''}${ms.length?`<optgroup label="A creature drops it when it dies">${ms.slice(0,60).map(o=>`<option value="t:${o.id}">${esc(o.n)}${roomOfTok(o)?' ('+esc(roomOfTok(o))+')':''}</option>`).join('')}</optgroup>`:''}</select><button data-a="dlockok">Lock it</button><button data-a="dlockx">Cancel</button>`;return}
   b.innerHTML=`<span>${dc.sec?'Secret door':'Door'}${dc.lock?' · 🔒 needs the '+esc(dc.lock):''}${dc.perm?' · open for good':''}${dc.sec&&!dc.found&&!dc.open?' · players see a wall':''}</span><button data-a="dopen">${dc.open?'Close door':dc.lock?'Unlock and open':'Open door'}</button>${dc.lock?'<button data-a="dunlock">Unlock</button>':dc.open?'':'<button data-a="dlock">Lock with a key</button>'}${dc.sec&&!dc.found?'<button data-a="dfound">Let players find it</button>':''}<button data-a="dwall">Wall it up</button>`;return}
- if(dd&&dd.d){b.hidden=false;b.innerHTML=`<span>${dd.d} ${esc(DECN[dd.d]||'Scenery')}</span><input id="deconote" placeholder="What players see when they tap it" value="${esc(dd.note||'')}" aria-label="Description"><input id="decoloot" placeholder="Hidden inside: 20 gp, silver ring" value="${esc((dd.hl||[]).join(', '))}" aria-label="Hidden loot"><button data-a="decosave">Save</button><button data-a="decodel">Remove it</button>`;return}
+ if(dd&&dd.d){b.hidden=false;b.innerHTML=surpriseHTML(dd)+`<span>${dd.d} ${esc(DECN[dd.d]||'Scenery')}</span><input id="deconote" placeholder="What players see when they tap it" value="${esc(dd.note||'')}" aria-label="Description"><input id="decoloot" placeholder="Hidden inside: 20 gp, silver ring" value="${esc((dd.hl||[]).join(', '))}" aria-label="Hidden loot"><button data-a="decosave">Save</button><button data-a="decodel">Remove it</button>`;return}
  if(lr){b.hidden=false;const lt=roomLoot(lr),n=lt.reduce((s2,o)=>s2+(o.loot||[]).filter(i=>!i.to).length,0);b.innerHTML=`<span>${esc(lr.n)}</span><button data-a="rfit">Fit TV to it</button><button data-a="ren">Rename</button><button data-a="rloot">${lt.length?`Loot here (${n} item${n===1?'':'s'})`:'Add loot'}</button>${ROOMLOOT[lr.pre||baseName(lr.n)]?'<button data-a="rreroll">New random loot</button>':''}<button data-a="hidt">Hide title</button><button data-a="delr">Delete room</button>`;return}
  if(!t){b.hidden=true;return}
  b.hidden=false;const grp=t.grp?S.tokens.filter(o=>o.grp===t.grp&&!o.dead&&!o.exit):[];
  const head=`<span>${esc(t.e&&!t.h?t.e+' '+t.n:t.n)}${S.init&&S.init.on&&!t.item&&!t.trap&&!t.link&&!isObjTok(t)?` · ${moveLeft(t)} ft left`:''}</span>`,hb=`<button data-a="hid">${t.hid?'Reveal':'Hide'}</button>`;
  if(t.trap){b.innerHTML=head+'<button data-a="del">Remove</button>';return}
- if(t.item){b.innerHTML=head+hb+'<button data-a="del">Remove</button>';return}
+ if(t.item){b.innerHTML=head+hb+'<button data-a="del">Remove</button>'+surpriseHTML(t,true);return}
  if(t.link){b.innerHTML=head+hb+'<button data-a="del">Remove</button>';return}
  if(isFireTok(t)){b.innerHTML=head+hb+'<button data-a="douse">Put it out</button><button data-a="del">Remove</button>';return}
  if(isObjTok(t)){b.innerHTML=head+hb+'<button data-a="del">Remove</button>';return}
@@ -2038,8 +2041,10 @@ $('#selbar').addEventListener('click',e=>{const a0=e.target.dataset.a;if(!a0)ret
  if(a0==='dlockok'){const c=S.cells[selDoor];if(!c)return;const n=keyName($('#lockname').value)||nextKeyName(),g=$('#lockgive').value;undoPush();c.lock=n;c.open=false;delete c.perm;lockMode=false;document.activeElement&&document.activeElement.blur();giveKey(n,g);changed();renderSel();return}
  if(a0==='dunlock'){undoPush();delete S.cells[selDoor].lock;changed();toast('Unlocked');return}
  if(a0==='dfound'){undoPush();S.cells[selDoor].found=true;changed();toast('Players can see this door now');return}
- if(a0==='decosave'){const c=S.cells[selDeco];if(c){undoPush();const nt=$('#deconote').value.trim().slice(0,600);if(nt)c.note=nt;else delete c.note;const hl=$('#decoloot').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,10);if(hl.length)c.hl=hl;else delete c.hl;document.activeElement&&document.activeElement.blur();changed();toast('Saved. Players see it when a hero taps it.')}return}
+ if(a0==='decosave'){const c=S.cells[selDeco];if(c){undoPush();readSurprise(c);const nt=$('#deconote').value.trim().slice(0,600);if(nt)c.note=nt;else delete c.note;const hl=$('#decoloot').value.split(',').map(x=>x.trim()).filter(Boolean).slice(0,10);if(hl.length)c.hl=hl;else delete c.hl;document.activeElement&&document.activeElement.blur();changed();toast('Saved. Players see it when a hero taps it.')}return}
  if(a0==='decodel'){const c=S.cells[selDeco];if(c){undoPush();delete c.d;delete c.note;delete c.hl;selDeco=null;changed()}return}
+ if(a0==='isave'){const t=S.tokens.find(o=>o.id===sel);if(t){undoPush();readSurprise(t);document.activeElement&&document.activeElement.blur();changed();toast(surpriseText(t)||'Nothing hidden inside')}return}
+ if(a0==='sgo'){const t=selDeco?null:S.tokens.find(o=>o.id===sel),o=t||S.cells[selDeco];if(!o)return;const[x,y]=t?[t.x,t.y]:P(selDeco);readSurprise(o);const a=heroNear(x,y)||nearestHero(x,y);if(!springContainer(o,x,y,a,t?String(t.n).toLowerCase():(DECN[o.d]||'container').toLowerCase()))toast('Nothing is set inside it yet');return}
  if(a0==='rfit'){const r=S.rooms.find(o=>o.id===selLabel);if(r)fitRoom(r);return}
  if(a0==='ren')return editLabel(selLabel);
  if(a0==='hidt')return hideTitle(selLabel);
@@ -2508,7 +2513,7 @@ function playerDoor(k,hid,act){const c=S.cells[k];const[x,y]=P(k);const a=heroNe
  else return;
  if(ok&&c.t==='door'&&c.open)reveal(flood(x,y));if(ok&&c.t==='rubble')reveal(flood(x,y));
  sel=a.id;logC(esc(msg));fx('banner',{h:`<b>${esc(msg)}</b>`});renderHeroes();changed()}
-function playerItem(tid,hid,act){const it=S.tokens.find(o=>o.id===tid);if(!it)return;const a=heroNear(it.x,it.y,hid);if(!a)return;const h=heroOf(a.h);if(!h)return;let msg='';
+function playerItem(tid,hid,act){const it=S.tokens.find(o=>o.id===tid);if(!it)return;const a=heroNear(it.x,it.y,hid);if(!a)return;const h=heroOf(a.h);if(!h)return;let msg='';if(act!=='read'&&springContainer(it,it.x,it.y,a,String(it.n).toLowerCase()))return;
  const left=(it.loot||[]).filter(i=>!i.to);
  if(act==='take'){if(!left.length)return;h.inv=h.inv||[];for(const i of left){h.inv.push({n:i.n});i.to=h.n}it.looted=true;msg=`${a.n} picks up ${left.map(i=>i.n).join(', ')}.`}
  else if(act==='use'){const p=left.find(i=>/potion|elixir/i.test(i.n));if(!p)return;const v=rollExpr(/greater/i.test(p.n)?'4d4+4':/superior/i.test(p.n)?'8d4+8':'2d4+2').t;h.hp=Math.min(h.mhp,h.hp+v);if(h.hp>0){h.cond=(h.cond||[]).filter(c=>c!=='Unconscious')}p.to=h.n;if((it.loot||[]).every(i=>i.to))it.looted=true;msg=`${a.n} drinks the ${p.n} and heals ${v} HP.`;fx('strike',{a:a.id,t:a.id,txt:'+'+v,col:'#5fe08a',rgb:'120,230,150'})}
@@ -2792,9 +2797,9 @@ function tvInteract(q){const x=Math.floor(q.x),y=Math.floor(q.y),k=K(x,y),c=S.ce
   if(c.sec==='crack')tvAsk('🧱 Cracked wall','The stones here are loose. Try to smash through? (Strength)',[{t:'Smash it',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'smash'})},{t:'Search it',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'search'})},{t:'Leave it'}]);
   else tvAsk('🔍 Search the wall?',`${esc(hero.n)} looks for hidden doors and passages. (Perception)`,[{t:'Search',fn:()=>sendUp('pdoor',{k,hid:hero.h,act:'search'})},{t:'Cancel'}]);return true}
  if(c.t==='grate'){toast('An iron grate. A hero can crawl through it.');return true}
- if(c.d){const nm=DECN[c.d]||'Something';const btns=[];if(c.hl&&c.hl.length&&hero)btns.push({t:'Search it',fn:()=>sendUp('pitem',{k,hid:hero.h,act:'search'})});btns.push({t:'Close'});tvAsk(`${esc(c.d)} ${esc(nm)}`,esc(c.note||DECF[c.d]||'Nothing special about it.').replace(/\n/g,'<br>'),btns);return true}
+ if(c.d){const nm=DECN[c.d]||'Something';const btns=[];if(hero)btns.push({t:'Search it',fn:()=>sendUp('pitem',{k,hid:hero.h,act:'search'})});btns.push({t:'Close'});tvAsk(`${esc(c.d)} ${esc(nm)}`,esc(c.note||DECF[c.d]||'Nothing special about it.').replace(/\n/g,'<br>'),btns);return true}
  return false}
-function playerDeco(k,hid){const c=S.cells[k];if(!c||!c.hl||!c.hl.length)return;const[x,y]=P(k),a=heroNear(x,y,hid);if(!a)return;const h=heroOf(a.h);h.inv=h.inv||[];for(const n of c.hl)h.inv.push({n});const msg=`${a.n} searches the ${(DECN[c.d]||'scenery').toLowerCase()} and finds ${c.hl.join(', ')}.`;delete c.hl;sel=a.id;logC(esc(msg));fx('banner',{h:`<b>${esc(msg)}</b>`});renderHeroes();changed()}
+function playerDeco(k,hid){const c=S.cells[k];if(!c)return;const[x,y]=P(k),a=heroNear(x,y,hid);if(!a)return;const what=(DECN[c.d]||'container').toLowerCase();if(springContainer(c,x,y,a,what))return;if(!c.hl||!c.hl.length){fx('banner',{h:`<b>${esc(a.n)} searches the ${esc(what)} and finds nothing.</b>`});return}const h=heroOf(a.h);h.inv=h.inv||[];for(const n of c.hl)h.inv.push({n});const msg=`${a.n} searches the ${(DECN[c.d]||'scenery').toLowerCase()} and finds ${c.hl.join(', ')}.`;delete c.hl;sel=a.id;logC(esc(msg));fx('banner',{h:`<b>${esc(msg)}</b>`});renderHeroes();changed()}
 
 /* ---------- DM assistant ---------- */
 let SAMPLE=null,AST={turns:[],busy:false,ctl:null};
@@ -3084,6 +3089,28 @@ function otherLinks(mid){const st=bgLive&&bgLive.id===mid?bgLive.S:loadMapState(
 function linkBackOther(t){const mid=t.link.map,live=bgLive&&bgLive.id===mid,st=live?bgLive.S:loadMapState(mid);if(!st)return false;const o=(st.tokens||[]).find(x=>x.id===t.link.to&&x.link);if(!o){toast('Pick a ladder or portal on that map first');return false}o.link.to=t.id;o.link.map=sMapId();if(live){changed();pushTV()}else saveMapState(mid,st);return true}
 function heroMoved(t){if(!t||!t.h||(S.opts||{}).autoreveal===false)return;const f=flood(t.x,t.y);for(const k of f)if(!S.fog[k]){reveal(f);return}}
 if(!IS_TV){$('#autorev').addEventListener('change',e=>{S.opts=S.opts||{};S.opts.autoreveal=e.target.checked;changed()});setTimeout(()=>{$('#autorev').checked=(S.opts||{}).autoreveal!==false},120)}
+/* ---------- surprises inside coffins, crates and chests ---------- */
+const CTRAPS={needle:{n:'Poison needle',save:'CON',dc:13,dmg:'1d4',ty:'poison',cond:'Poisoned'},darts:{n:'Dart trap',save:'DEX',dc:13,dmg:'2d4',ty:'piercing'},blade:{n:'Spring blade',save:'DEX',dc:14,dmg:'2d6',ty:'slashing'},gas:{n:'Poison gas',save:'CON',dc:13,dmg:'2d6',ty:'poison',cond:'Poisoned',area:1,fx:'gas'},fire:{n:'Fire rune',save:'DEX',dc:13,dmg:'3d6',ty:'fire',half:1,area:1,fx:'explode'},curse:{n:'Necrotic curse',save:'WIS',dc:13,dmg:'2d8',ty:'necrotic',cond:'Frightened'},alarm:{n:'Alarm',alarm:1}};
+function surpriseText(o){const p=[];if(o.lurk)p.push(`${o.lurk.c>1?o.lurk.c+' × ':''}${o.lurk.n||(MONI[o.lurk.m]||{}).n||'monster'} hiding inside`);if(o.trap&&CTRAPS[o.trap])p.push(CTRAPS[o.trap].n);return p.join(' and ')}
+function surpriseHTML(o,isItem){const L=o.lurk||{};return`<span class="sur"><input id="slurk" list="monlist" placeholder="Monster hiding inside" value="${esc(L.n||'')}" aria-label="Monster hiding inside"><select id="scount" aria-label="How many">${[1,2,3,4,5,6].map(n=>`<option${(L.c||1)===n?' selected':''}>${n}</option>`).join('')}</select><select id="strap" aria-label="Trap"><option value="">No trap</option>${Object.keys(CTRAPS).map(k=>`<option value="${k}"${o.trap===k?' selected':''}>${CTRAPS[k].n}</option>`).join('')}</select>${isItem?'<button data-a="isave">Save</button>':''}<button data-a="sgo">Set it off now</button></span>`}
+function readSurprise(o){const li=$('#slurk'),cn=$('#scount'),tr=$('#strap');if(!li)return;const nm=li.value.trim();if(nm){const q=nm.toLowerCase(),m=MON.find(x=>x.n.toLowerCase()===q)||MON.find(x=>x.n.toLowerCase().startsWith(q))||MON.find(x=>x.n.toLowerCase().includes(q));if(m)o.lurk={m:m.i,n:m.n.toLowerCase()===q?m.n:nm.slice(0,40),c:+cn.value||1};else toast(`No monster called ${nm}`)}else delete o.lurk;if(tr.value)o.trap=tr.value;else delete o.trap}
+function nearestHero(x,y){let b=null,bd=1e9;for(const t of S.tokens)if(t.h&&!t.dead&&!t.exit&&!t.hid){const d=Math.max(Math.abs(t.x-x),Math.abs(t.y-y));if(d<bd){bd=d;b=t}}return b}
+function springContainer(o,x,y,a,what){let hit=false;const msgs=[];
+ if(o.trap&&CTRAPS[o.trap]){const T=CTRAPS[o.trap];hit=true;delete o.trap;
+  if(T.alarm)msgs.push(`An alarm rings out from the ${what}!`);
+  else{msgs.push(`${T.n}! The ${what} was trapped.`);const vic=T.area?S.tokens.filter(t=>!t.dead&&!t.exit&&!t.item&&!t.trap&&!t.link&&(t.h||t.m)&&Math.max(Math.max(0,t.x-x,x-(t.x+t.s-1)),Math.max(0,t.y-y,y-(t.y+t.s-1)))<=1):a?[a]:[];
+   if(T.fx==='gas'){const cs=[];for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)if(S.cells[K(x+i,y+j)]&&S.cells[K(x+i,y+j)].t!=='wall')cs.push([x+i,y+j]);makeEffect('smoke',cs,true)}
+   if(T.fx==='explode')fx('ev',{k:'explode',c:[[x,y]]});
+   for(const v of vic){const r=1+Math.floor(Math.random()*20),tot=r+abMod(v,T.save),ok=tot>=T.dc;let d=rollExpr(T.dmg).t;if(ok)d=T.half?Math.floor(d/2):0;let line=`${v.n}: ${T.save} save ${tot} vs DC ${T.dc}, ${ok?'saved':'failed'}`;
+    if(d){const left=hurt(v,d);line+=`, ${d} ${T.ty} damage${left===0?', down!':''}`;fx('strike',{a:v.id,t:v.id,txt:'-'+d,col:'#ff5a4a',rgb:rgbOf(T.ty)})}if(!ok&&T.cond){addCond(v,T.cond);line+=`, ${T.cond.toLowerCase()}`}msgs.push(line)}}}
+ if(o.lurk&&MONI[o.lurk.m]){hit=true;const L=o.lurk;delete o.lurk;const m=MONI[L.m],n=Math.max(1,Math.min(6,+L.c||1)),sp=spotsNear(x,y,n,[]),T0=now(),made=[];
+  sp.forEach(([sx,sy],i)=>{const t=mkTok({...monTok(m),hp:m.hp},sx,sy,false);delete t.cr;if(L.n)t.n=L.n;t.enter=T0+i*150;landed.delete(t.id);if(a)t.dir=Math.atan2(a.y-sy,a.x-sx);made.push(t)});
+  msgs.push(`${made.length>1?made.length+' × '+(L.n||m.n)+' burst':(/^[aeiou]/i.test(L.n||m.n)?'An ':'A ')+(L.n||m.n)+' bursts'} out of the ${what}!`);shakeUntil=now()+400;
+  if(S.init&&S.init.on){const l=S.init.list||[];for(const t of made){const e={id:t.id,v:rollDice('d20').total+abMod(t,'DEX')};let i=l.findIndex(x=>x.v<e.v);if(i<0)i=l.length;l.splice(i,0,e);if(i<=S.init.cur)S.init.cur++}renderInit()}
+  const act=m.x.find(q=>q.b!=null&&/reach/.test(q.d||''))||m.x.find(q=>q.b!=null);if(act&&a&&a.h){const A0=made[0].id,B0=a.id;later(()=>{const A=S.tokens.find(o2=>o2.id===A0),B=S.tokens.find(o2=>o2.id===B0);if(A&&B&&!A.dead&&!B.dead)doAttack(A,[act],B)},1500)}}
+ if(hit){if(a)sel=a.id;logC(msgs.map(esc).join('<br>'));{const ttl=msgs.find(q=>/burst/i.test(q))||msgs.find(q=>/trapped|alarm/i.test(q))||msgs[0],rest=msgs.filter(q=>q!==ttl);fx('banner',{h:`<b>${esc(ttl)}</b>${rest.length?`<small>${esc(rest.join(' · '))}</small>`:''}`})};renderHeroes();changed()}
+ return hit}
+document.addEventListener('focusin',e=>{if(e.target.id==='slurk'){const dl=$('#monlist');if(dl&&!dl.options.length&&MON.length)dl.innerHTML=MON.map(m=>`<option value="${esc(m.n)}">`).join('')}});
 /* ---------- boot ---------- */
 function starter(){
  S=blank();
