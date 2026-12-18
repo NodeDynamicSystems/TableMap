@@ -403,7 +403,7 @@ body.tv #shopdlg{position:absolute}
 .tchips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}.tchip{font-size:13px;padding:3px 9px;border-radius:999px;background:#2a2430;border:1px solid #3a3342}.tnote{font-size:14px;white-space:normal}
 #tvask .tq{max-height:86vh;overflow:auto}
 #selbar .sur{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}#selbar .sur input{max-width:200px}
-</style>
+.qcard p{margin:.3em 0}.qtext{max-height:340px;overflow:auto;padding:.5em;border:1px solid #ffffff22;border-radius:8px}.npcb{margin:.5em 0}details>summary{cursor:pointer}.mgh{list-style:none;font-weight:700;color:#c9a227;margin:.8em 0 .2em}.jcard{border:1px solid #ffffff22;border-radius:10px;padding:.5em .7em;margin:.4em 0}.jcard p{margin:.25em 0}.jcard .row2{margin-top:.4em}</style>
 
 <header>
  <h1>Table map<small>DM screen</small></h1>
@@ -418,7 +418,7 @@ body.tv #shopdlg{position:absolute}
   <canvas id="dm" aria-label="Dungeon master map"></canvas>
   <button class="b pri" id="back" hidden>Back to DM view</button>
   <div id="card" hidden></div>
-  <div id="dzbtns" class="zb" hidden><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button></div>
+  <div id="dzbtns" class="zb"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button><button data-z="party" aria-label="Find the party" title="Find the party">🎯</button></div>
   <div class="hud"><div id="mvask" hidden></div><div id="hint"></div><div id="selbar" hidden></div></div>
  </div>
  <aside>
@@ -452,6 +452,24 @@ body.tv #shopdlg{position:absolute}
    <div class="row"><label>Sells <select id="shtype"></select></label><label>Prices of <select id="shtown"><option value="">Standard prices</option></select></label></div>
    <div class="row"><button class="b pri" id="shopen">Open shop here</button><button class="b" id="shtv">Show it to the players</button><button class="b" id="shclose" hidden>Close the players' shop</button></div>
    <p class="mut">You can also place a Shop counter from Creatures → Objects. Players tap it to shop. Give or take gold on a hero's card.</p>
+  </section>
+  <section data-tab="play">
+   <h2>Quests</h2>
+   <p>Every quest from your Quests folder. Letters and journals can be shown to the players.</p>
+   <div class="row"><select id="qsel" aria-label="Quest"><option value="">Loading quests…</option></select></div>
+   <div id="qbox"></div>
+  </section>
+  <section data-tab="play">
+   <h2>Look of the land</h2>
+   <p>Outdoor maps take their ground from where they are on your world map. Change it here for the map you are on.</p>
+   <div class="row"><label>This area <select id="areak"><option value="">Automatic</option><option value="grass">Grassland</option><option value="forest">Forest</option><option value="snow">Snow and ice</option><option value="desert">Desert</option><option value="mountain">Mountains</option><option value="swamp">Swamp</option><option value="coast">Coast and water</option><option value="volcano">Volcano</option><option value="cave">Cave</option></select></label>
+   <label>Season <select id="seasonk"><option value="">Summer</option><option value="spring">Spring</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label></div>
+  </section>
+  <section data-tab="play">
+   <h2>Jobs and journal</h2>
+   <p>Jobs come from town job boards and from people met on the road. Accepted jobs get a marker on the world map.</p>
+   <div class="row"><label>Road events <select id="encrate"><option value="0">Off</option><option value=".2">Sometimes</option><option value=".4">Often</option><option value=".7">Very often</option></select></label></div>
+   <div id="jobbox"></div>
   </section>
   <section data-tab="play">
    <h2>Split party</h2>
@@ -512,7 +530,7 @@ body.tv #shopdlg{position:absolute}
   <section data-tab="creatures">
    <h2>Creatures and things</h2>
    <input type="search" id="find" placeholder="Search everything: goblin, boat, cage trap…" autocomplete="off" aria-label="Find a creature or object">
-   <div class="ctabs" id="ctabs"><button data-cat="common" aria-pressed="true">Common</button><button data-cat="monsters" aria-pressed="false">All monsters</button><button data-cat="objects" aria-pressed="false">Objects</button><button data-cat="traps" aria-pressed="false">Traps</button><button data-cat="mine" aria-pressed="false">Mine</button></div>
+   <div class="ctabs" id="ctabs"><button data-cat="common" aria-pressed="true">Common</button><button data-cat="npcs" aria-pressed="false">Your NPCs</button><button data-cat="monsters" aria-pressed="false">All monsters</button><button data-cat="objects" aria-pressed="false">Objects</button><button data-cat="traps" aria-pressed="false">Traps</button><button data-cat="mine" aria-pressed="false">Mine</button></div>
    <div class="cre" id="cre"></div>
    <div class="row" id="itemrow"><input id="itemn" list="lootlist" placeholder="Place an item: Potion of healing, Spell scroll…" aria-label="Item to place"><button class="b" id="itembtn">Place</button></div>
    <div class="row army"><label>How many <input type="number" id="armyn" min="2" max="60" value="12" aria-label="How many"></label><button class="b" id="armybtn">Make an army</button><button class="b" id="surround">Surround the party</button></div>
@@ -554,11 +572,18 @@ body.tv #shopdlg{position:absolute}
    <ul id="rooms"></ul>
   </section>
   <section data-tab="maps">
+   <h2>Saves</h2>
+   <p>Each save keeps its own maps, heroes and world. Use one save per group you play with.</p>
+   <ul id="savelist"></ul>
+   <div class="row"><input id="savename" placeholder="New save name, like Friday group" maxlength="40" aria-label="New save name"><button class="b" id="saveadd">Make a new save</button></div>
+  </section>
+  <section data-tab="maps">
    <h2>Maps</h2>
    <ul id="maplist"></ul>
    <section class="sub" hidden><p><b>Maps from your co-DM</b></p><ul id="comaps" class="maplist2"></ul></section>
    <p><b>Start a new map from a template</b></p>
    <div id="tpls"></div>
+   <div class="row" id="wpinrow"><label>Private world PIN<input id="wpin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits"></label><button class="b" id="wpingo">Unlock</button><button class="b" id="wpinlock" hidden>Lock this device</button></div>
    <div class="row"><button class="b" id="newmap">New map</button><button class="b" id="dupmap">Copy this map</button></div>
    <div class="row">
     <button class="b" id="revall">Reveal everything</button>
@@ -599,6 +624,9 @@ body.tv #shopdlg{position:absolute}
 
 <script>
 {
+var CAMPID=(()=>{try{return localStorage.getItem('tm-save')||''}catch(e){return''}})();function campKey(k){return CAMPID?k+'@'+CAMPID:k}
+function savesGet(){let a=[];try{a=JSON.parse(localStorage.getItem('tm-saves')||'[]')}catch(e){}if(!a.some(x=>x.id===''))a.unshift({id:'',n:'Main save'});return a}
+function savesSet(a){try{localStorage.setItem('tm-saves',JSON.stringify(a))}catch(e){}}
 const $=s=>document.querySelector(s);
 const IS_CODM=location.hash==='#codm',IS_TABLE=location.hash==='#table',IS_PLAY=location.hash==='#play'||IS_TABLE,IS_TV=location.hash==='#tv'||IS_PLAY;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -824,7 +852,7 @@ const TOOLS=[
  {id:'ping',k:'k',n:'Ping',h:'Click to flash a spot for the players. Alt-click pings with any tool.'}
 ];
 const dm=$('#dm');
-const LSK='dmtable-v1',MSK='dmtable-msg',TSK='dmtable-tv';let hold=false,pushedS=null;
+const LSK=campKey('dmtable-v1'),MSK='dmtable-msg',TSK=campKey('dmtable-tv');let hold=false,pushedS=null;
 const blank=()=>({cells:{},fog:{},rooms:[],tokens:[],lib:[],heroes:[],variants:[],monOv:{},monImg:{},draw:[],init:null,tv:{diag:43,x:0,y:0,flip:false,black:false,aspect:16/9},nid:1});
 let S=blank();
 let cam={x:-1,y:-1,z:28},tool='select',drag=null,hover=null,sel=null,space=false,pending=null,ghost=null,curStyle='stone',localTV=false;
@@ -977,7 +1005,7 @@ function addToken(cr,x,y){
  if(cr.cont)return placeCont(cr,x,y);if(cr.shopT)return placeShopTok(cr,x,y);
  undoPush();
  const s=$('#size').value==='auto'?cr.s:+$('#size').value,off=Math.floor((s-1)/2);
- const t={id:S.nid++,e:cr.e,n:cr.n,c:cr.c||'',k:cr.k||'',dir:Math.PI/2,x:x-off,y:y-off,s,hid:cr.h?false:(hidden()||!S.fog[K(x,y)]),enter:0,m:cr.m||''};if(cr.h)t.h=cr.h;if(cr.trap){t.trap={...cr.trap,armed:true};t.hid=false}if(cr.ov){t.ov=JSON.parse(JSON.stringify(cr.ov));t.hp=t.mhp=cr.ov.mhp}else if(t.m&&S.monOv&&S.monOv[t.m]){t.hp=t.mhp=S.monOv[t.m].mhp}if(cr.hp){t.hp=cr.hp;t.mhp=cr.hp}
+ const t={id:S.nid++,e:cr.e,n:cr.n,c:cr.c||'',k:cr.k||'',dir:Math.PI/2,x:x-off,y:y-off,s,hid:cr.h?false:(hidden()||!S.fog[K(x,y)]),enter:0,m:cr.m||''};if(cr.h)t.h=cr.h;if(cr.npc)t.npc=cr.npc;if(cr.trap){t.trap={...cr.trap,armed:true};t.hid=false}if(cr.ov){t.ov=JSON.parse(JSON.stringify(cr.ov));t.hp=t.mhp=cr.ov.mhp}else if(t.m&&S.monOv&&S.monOv[t.m]){t.hp=t.mhp=S.monOv[t.m].mhp}if(cr.hp){t.hp=cr.hp;t.mhp=cr.hp}
  if(cr.link){t.link={k:cr.link,to:null,map:null};t.hid=false;t.n=linkName(cr.n,x,y)}
  if(!cr.link&&!cr.h&&!cr.trap&&!cr.m&&ITEMISH.has(cr.e)){t.item=true;t.loot=[{n:TREASURE[cr.e]?TREASURE[cr.e]():cr.n}];t.n=t.loot[0].n;t.hid=false}
  if(recId&&!t.h&&!t.trap&&!t.link){t.hid=true;recordShowSilent(t.id)}
@@ -1015,6 +1043,7 @@ function post(m){m.id=Math.random().toString(36).slice(2);seen.add(m.id);try{bc&
 let saveT=0,uiQ=false;
 function changed(){
  try{for(const h of S.heroes||[])normPurse(h)}catch(e){}
+ try{if(!IS_PLAY&&!IS_TV)jobCheck()}catch(e){}
  if(IS_CODM)coQueue();
  if(bgLive&&S===bgLive.S)liveDirty=true;else editDirty=true;
  if(!saveT)saveT=setTimeout(()=>{saveT=0;if(editDirty){editDirty=false;try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){if(!window.__fullWarn){window.__fullWarn=1;toast('Browser storage is full, so changes may not be saved. Remove a map picture or an old map.')}}if(!bgLive){if(!hold)pushTV();liveSync()}}if(liveDirty){liveDirty=false;if(bgLive)saveMapState(bgLive.id,bgLive.S);pushTV()}},120);
@@ -1439,20 +1468,20 @@ async function uploadImg(file,max,square){
  if(CAP.assets&&blob){try{const a=await CAP.assets.upload(blob);if(a&&a.url)return{url:a.url,w:im.width,h:im.height}}catch(e){}}
  return{url:cv.toDataURL(type,.85),w:im.width,h:im.height}}
 /* maps */
-const MK='dmtable-maps',CAMP=['heroes','lib','variants','monOv','monImg'];
+const MK=campKey('dmtable-maps'),CAMP=['heroes','lib','variants','monOv','monImg','jobs','season'];
 function mapsGet(){try{return JSON.parse(localStorage.getItem(MK))||[]}catch(e){return[]}}
 function mapsSet(a){try{localStorage.setItem(MK,JSON.stringify(a))}catch(e){}}
 function ensureMaps(){let a=mapsGet(),c=null;try{c=localStorage.getItem(MK+'-cur')}catch(e){}if(!a.length){a=[{id:'m'+Date.now(),n:'Map 1'}];mapsSet(a)}if(!a.find(m=>m.id===c)){c=a[0].id;try{localStorage.setItem(MK+'-cur',c)}catch(e){}}return{a,c}}
 function fixNid(){const ok=id=>id<1e9;S.nid=Math.max(S.nid&&S.nid<1e9?S.nid:1,...(S.heroes||[]).filter(h=>ok(h.id)).map(h=>h.id+1),...S.tokens.filter(t=>ok(t.id)).map(t=>t.id+1),1);if(IS_CODM)S.nid=Math.max(S.nid,coN)}
 function switchMap(id,fresh,copyFrom){const{a,c}=ensureMaps();if(bgLive&&id===bgLive.id&&!fresh)return exitBg();if(id===c&&!fresh)return;
- try{localStorage.setItem('dmtable-map-'+c,JSON.stringify(S))}catch(e){return toast('Browser storage is full. Remove a map picture or an old map first.')}
- let ns=null;if(copyFrom)ns=JSON.parse(JSON.stringify(S));else if(!fresh)try{ns=JSON.parse(localStorage.getItem('dmtable-map-'+id))}catch(e){}
+ try{localStorage.setItem(campKey('dmtable-map-')+c,JSON.stringify(S))}catch(e){return toast('Browser storage is full. Remove a map picture or an old map first.')}
+ let ns=null;if(copyFrom)ns=JSON.parse(JSON.stringify(S));else if(!fresh)try{ns=JSON.parse(localStorage.getItem(campKey('dmtable-map-')+id))}catch(e){}
  const keep={};for(const k of CAMP)keep[k]=S[k];const tv=S.tv;
  S=Object.assign(blank(),ns||{},keep);S.tv=Object.assign(blank().tv,ns?ns.tv:{},{diag:tv.diag,aspect:tv.aspect,flip:tv.flip});fixNid();
  try{localStorage.setItem(MK+'-cur',id)}catch(e){}U.length=0;sel=null;selLabel=null;selDoor=null;selDeco=null;recId=null;openScene=null;recBar();renderUI();changed();renderMaps();toast('Opened '+((mapsGet().find(m=>m.id===id)||{}).n||'map'))}
 function renderMaps(){const el=$('#maplist');if(!el)return;const{a,c}=ensureMaps();if(el.contains(document.activeElement)&&document.activeElement.isContentEditable)return;
  if(IS_CODM){el.innerHTML=a.map(m=>{const ed=m.id===c,live=m.id===LIVEID;return`<li data-m="${esc(m.id)}" class="${ed?'cur':''}"><span class="mn"${live?'':' contenteditable="true" spellcheck="false"'}>${esc(m.n)}</span>${ed?'<small>open</small>':''}<span class="mb">${ed?'':`<button data-ma="copen">Open</button>`}${live?'':`<button data-ma="send">Send to the DM</button>${ed?'':'<button data-ma="del" class="danger">Delete</button>'}`}</span></li>`}).join('');return}
- const L=liveMapId();el.innerHTML=a.map(m=>{const onTV=m.id===L,ed=m.id===c;return`<li data-m="${esc(m.id)}" class="${ed?'cur':''}"><span class="mn" contenteditable="true" spellcheck="false">${esc(m.n)}</span>${onTV?'<small class="ontv">on the TV</small>':''}${ed&&!onTV?'<small>editing quietly</small>':''}${!onTV&&!ed&&mapHeroes(m.id).length?`<small class="ontv">🧍 ${mapHeroes(m.id).length} here</small>`:''}<span class="mb">${!onTV?'<button data-ma="tv">Play on TV</button>':''}${bgLive&&onTV?'<button data-ma="back">Back to the game</button>':''}${!ed&&!onTV?'<button data-ma="edit" title="Work on it while the TV keeps showing the game">Edit quietly</button>':''}${!onTV&&!ed?'<button data-ma="del" class="danger">Delete</button>':''}</span></li>`}).join('')}
+ const L=liveMapId(),wok=worldOK(),grp=[...a.filter(m=>!m.g),...(wok?a.filter(m=>m.g==='world'):[])],gi=grp.findIndex(m=>m.g==='world');el.innerHTML=grp.map((m,ix)=>{return(ix===gi?'<li class="mgh">🗺️ Your world</li>':'')+(()=>{const onTV=m.id===L,ed=m.id===c;return`<li data-m="${esc(m.id)}" class="${ed?'cur':''}"><span class="mn" contenteditable="true" spellcheck="false">${esc(m.n)}</span>${onTV?'<small class="ontv">on the TV</small>':''}${ed&&!onTV?'<small>editing quietly</small>':''}${!onTV&&!ed&&mapHeroes(m.id).length?`<small class="ontv">🧍 ${mapHeroes(m.id).length} here</small>`:''}<span class="mb">${!onTV?'<button data-ma="tv">Play on TV</button>':''}${bgLive&&onTV?'<button data-ma="back">Back to the game</button>':''}${!ed&&!onTV?'<button data-ma="edit" title="Work on it while the TV keeps showing the game">Edit quietly</button>':''}${!onTV&&!ed?'<button data-ma="del" class="danger">Delete</button>':''}</span></li>`})()}).join('')}
 /* remote */
 async function initCaps(){const c=window.claude;if(!c||!c.use)return;
  await Promise.all(['user','db','room','assets','tmgame'].map(async n=>{try{CAP[n]=await c.use(n)}catch(e){CAP[n]=null}}))}
@@ -1750,8 +1779,8 @@ function tplBuild(id){
  const first=id==='wild'?{x:10,y:30,w:30,h:14}:S.rooms.find(r=>r.n!=='Passages');if(first){const cols=visCols();S.tv.x=Math.round(first.x+first.w/2-cols/2);S.tv.y=Math.round(first.y+first.h/2-visRows()/2)}
  const mx=Math.min(...S.rooms.map(r=>r.x)),my=Math.min(...S.rooms.map(r=>r.y));cam={x:mx-2,y:my-2,z:14};
 }
-function newFromTemplate(id){const t=TEMPLATES.find(x=>x.id===id);if(!t)return;if(id==='world'&&!WORLD){toast('Loading your world…');return loadWorld(()=>newFromTemplate(id))}if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');
- const a=mapsGet(),mid='m'+Date.now();a.push({id:mid,n:t.n});mapsSet(a);switchMap(mid,true);tplBuild(id);fixNid();changed();renderUI();renderMaps();toast(`${t.n} is ready. Everything starts hidden except the starting area.`)}
+function newFromTemplate(id){const t=TEMPLATES.find(x=>x.id===id);if(!t)return;if(id==='world'&&!worldOK())return toast('Type your world PIN first.');if(id==='world'&&(!WORLD||!WORLD.full)){toast('Loading your world…');return loadWorld(()=>newFromTemplate(id))}if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');
+ const a=mapsGet(),mid='m'+Date.now();a.push(id==='world'?{id:mid,n:t.n,g:'world'}:{id:mid,n:t.n});mapsSet(a);switchMap(mid,true);tplBuild(id);fixNid();changed();renderUI();renderMaps();toast(`${t.n} is ready. Everything starts hidden except the starting area.`)}
 /* ---------- morale and knockouts ---------- */
 function afterHurt(t,before){if(t.h){const h=heroOf(t.h);if(h&&h.hp===0){h.cond=h.cond||[];if(!h.cond.includes('Unconscious'))h.cond.push('Unconscious');h.ds=h.ds||{s:0,f:0}}return}
  const m=monOf(t),mx=t.mhp||(m?effM(t,m).mhp:0);if(!mx)return;
@@ -1794,7 +1823,7 @@ function prevAspect(){const el=$('#prev');if(el)el.style.aspectRatio=(S.tv.rot||
 function applyRot(){if(!IS_TV||IS_PLAY)return;const w=$('#tvwrap');w.classList.remove('rot1','rot2','rot3');if(S.tv.rot)w.classList.add('rot'+S.tv.rot)}
 function setTab(t){document.querySelectorAll('aside section[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));document.querySelectorAll('#stabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem('dmtable-tab',t)}catch(e){}}
 function renderCC(){const el=$('#cclist');if(!el)return;if(el.contains(document.activeElement)&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const open=[...el.querySelectorAll('details[open]')].map(d=>d.dataset.cc);el.innerHTML=ccHTML();open.forEach(i=>{const d=el.querySelector(`[data-cc="${i}"]`);if(d)d.open=true})}
-function renderTpls(){const el=$('#tpls');if(el)el.innerHTML=TEMPLATES.map(t=>`<button class="tpl" data-tpl="${t.id}"><b>${esc(t.n)}</b><span>${esc(t.d)}</span></button>`).join('')}
+function renderTpls(){const el=$('#tpls');if(el)el.innerHTML=TEMPLATES.filter(t=>t.id!=='world'||worldOK()).map(t=>`<button class="tpl" data-tpl="${t.id}"><b>${esc(t.n)}</b><span>${esc(t.d)}</span></button>`).join('')}
 /* ---------- textures ---------- */
 const TEX={},SHD={},PAT=new WeakMap();let BG=null;
 const LIGHTS={'🕯️':.8,'🔥':1.3,'🌋':1.6};
@@ -1893,7 +1922,7 @@ function draw0(cv,mode,vp){
  const SX=x=>(x-ox)*z,SY=y=>(y-oy)*z;
  c.save();
  if(T<shakeUntil&&!RM){const a=z*.25*((shakeUntil-T)/700);c.translate((Math.random()-.5)*a,(Math.random()-.5)*a)}
- if(S.world)drawWorld(c,SX,SY,z);const bgI=S.world?null:(S.sky&&BGO?BGO:BG);if(bgI){const PM=bgI===BG?PAT:PATO;let pt=PM.get(c);if(!pt){pt=c.createPattern(bgI,'repeat');PM.set(c,pt)}try{pt.setTransform(new DOMMatrix([z/64,0,0,z/64,-ox*z,-oy*z]))}catch(e){}c.fillStyle=pt;c.fillRect(-60,-60,W+120,H+120)}
+ if(S.world)drawWorld(c,SX,SY,z);const bgI=S.world?null:(areaBG(S))||(S.sky&&BGO?BGO:BG);if(bgI){const PM=bgI===BG?PAT:bgI===BGO?PATO:(bgI.__pm||(bgI.__pm=new WeakMap()));let pt=PM.get(c);if(!pt){pt=c.createPattern(bgI,'repeat');PM.set(c,pt)}try{pt.setTransform(new DOMMatrix([z/64,0,0,z/64,-ox*z,-oy*z]))}catch(e){}c.fillStyle=pt;c.fillRect(-60,-60,W+120,H+120)}
  const x0=ox-1,y0=oy-1,x1=ox+W/z+1,y1=oy+H/z+1,lights=[],INDK=S.sky==='day'?'rgba(0,0,0,.3)':S.sky==='dusk'?'rgba(0,0,0,.18)':'';TREES.length=0;
  for(const k in S.cells){const[x,y]=P(k);if(x<x0-4||x>x1+4||y<y0-4||y>y1+4)continue;if(pl&&!S.fog[k])continue;const o=S.cells[k];if(o.d&&LIGHTS[o.d])lights.push([x+.5,y+.5,LIGHTS[o.d]]);if(x<x0||x>x1||y<y0||y>y1)continue;cell(c,o,x,y,SX(x),SY(y),z);if(INDK&&o.t!=='wall'&&!OUTS.has(o.s)){c.fillStyle=INDK;c.fillRect(SX(x),SY(y),z+.6,z+.6)}}
  for(const t of S.tokens)if(t.e==='🔥'&&!t.dead&&!(pl&&(t.hid||!S.fog[K(t.x,t.y)])))lights.push([t.x+t.s/2,t.y+t.s/2,1.3*t.s]);
@@ -2006,7 +2035,7 @@ function draw0(cv,mode,vp){
 }
 let last=now();
 function frame(){
- try{fixWorld(S);if(bgLive)fixWorld(bgLive.S);tvShopCheck()}catch(e){}
+ try{fixWorld(S);if(bgLive)fixWorld(bgLive.S);tvShopCheck();handoutCheck()}catch(e){}
  const T=now(),dt=Math.min(.05,(T-last)/1000);last=T;
  for(const t of S.tokens){const d=disp.get(t.id);if(!d){disp.set(t.id,{x:t.x,y:t.y});continue}const k=Math.min(1,dt*9);d.x+=(t.x-d.x)*k;d.y+=(t.y-d.y)*k}
  for(const t of S.tokens){const b=t.breath;if(!b||(t.hid&&IS_TV)||T-b.at>1800)continue;const pk=palOf(t,b),sh=b.shape||'cone',age=T-b.at,cx=t.x+t.s/2,cy=t.y+t.s/2,n=Math.round(dt*170*(age<1450?1:.25));
@@ -2193,7 +2222,7 @@ function renderCard(){
  if(t.id!==cardId){cardId=t.id;cardLog=[]}
  if(t.trap){const key=JSON.stringify(['t',t.trap,t.n]);if(key===cardKey&&!card.hidden)return;cardKey=key;card.hidden=false;const def=TRAPS.find(x=>x.k===t.trap.k)||{};
   card.innerHTML=`<div class="ch"><div><b>${esc(t.e+' '+t.n)}</b><small>${t.trap.armed?'Armed. Players can\'t see it.':'Sprung'}</small></div><button data-c="close" aria-label="Close">×</button></div><p>${esc(def.info||'')}</p><div class="row2">${t.trap.armed?'':'<button data-c="rearm">Re-arm it</button>'}<button data-c="tdel">Remove trap</button></div>`;return}
- if(t.link&&t.link.k==='town'&&t.place){if(!WORLD)loadWorld(()=>{cardKey='';renderCard()});const key=JSON.stringify(['town',t.id,t.link,!!WORLD]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;card.innerHTML=townCardHTML(t);return}
+ if(t.link&&t.link.k==='town'&&(t.place||t.site)){if(!WORLD)loadWorld(()=>{cardKey='';renderCard()});const key=JSON.stringify(['town',t.id,t.link,t.site,!!WORLD,JSON.stringify(S.jobs||[])]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;card.innerHTML=t.site?siteCardHTML(t):townCardHTML(t);return}
  if(t.link){const key=JSON.stringify(['l',t.link,t.n,mapsGet().length,linkToks().length]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;
   const here=linkToks().filter(o=>o!==t),cur=sMapId(),maps=mapsGet().filter(m=>m.id!==cur),v=t.link.map&&t.link.map!==cur?'m:'+t.link.map+(t.link.to?':'+t.link.to:''):t.link.to?'t:'+t.link.to:'';
   card.innerHTML=`<div class="ch"><div><b>${esc(t.n)}</b><small>${t.link.k==='portal'?'Portal':/^s/.test(t.link.k)?'Stairs':'Ladder'}</small></div><button data-c="close" aria-label="Close">×</button></div><label class="note">Leads to <select data-c="lto"><option value="">Nowhere yet</option>${here.length?`<optgroup label="On this map">${here.map(o=>`<option value="t:${o.id}"${v==='t:'+o.id?' selected':''}>${esc(o.n)}${roomOfTok(o)?' in '+esc(roomOfTok(o)):''}</option>`).join('')}</optgroup>`:''}${maps.map(m=>{const ls=otherLinks(m.id);return`<optgroup label="${esc(m.n)}">${ls.map(o=>`<option value="m:${esc(m.id)}:${o.id}"${v==='m:'+m.id+':'+o.id?' selected':''}>${esc(o.n)}${o.room?' in '+esc(o.room):''}</option>`).join('')}<option value="m:${esc(m.id)}"${v==='m:'+m.id?' selected':''}>${esc(m.n)}: ${ls.length?'any matching spot':'its first room'}</option></optgroup>`}).join('')}</select></label><label class="note"><input type="checkbox" data-c="lparty"${t.link.party?' checked':''}> The whole party goes together</label><p class="mut">When a hero steps on it, ${t.link.party?'the whole party '+esc(LVERB[t.link.k]||'goes through'):'only that hero '+esc(LVERB[t.link.k]||'goes through')+'. The rest stay until they step on it too'}.${t.link.map?' On another map they arrive at its matching ladder, stairs or portal, or in its first room.':''}</p><label class="note">Name <input data-c="lname" value="${esc(t.n)}"></label><div class="row2"><button data-c="lgo">Send the party now</button>${v.startsWith('t:')||/^m:[^:]+:\d+$/.test(v)?'<button data-c="lback">Link both ways</button>':''}</div>`;return}
@@ -2201,7 +2230,7 @@ function renderCard(){
   card.innerHTML=`<div class="ch"><div><b>${esc(h.n)}</b><small>${esc(h.cls||'Hero')}</small></div><button data-c="close" aria-label="Close">×</button></div>${cageHTML(t,false)}${cardLog.length?`<div class="log">${cardLog.map(l=>`<div>${l}</div>`).join('')}</div>`:''}<div class="row2"><input id="hpamt" type="number" inputmode="numeric" min="0" placeholder="Amount" aria-label="Hit points"><button data-c="hurt">Damage</button><button data-c="heal">Heal</button></div>`+sheetHTML(h,true)+(casterSC(t)?spellsHTML(casterSC(t)):'')+'<p class="mut">Edit the full sheet under Heroes in the side panel.</p>';return}}
  if((isObjTok(t)||t.shop)&&!t.item&&!t.dead&&!t.h&&!t.link){const key=JSON.stringify(['o',t.id,t.n,t.shop,!!SHOPDB,!!(S.shop&&S.shop.t)]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT|TEXTAREA/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;if(t.shop&&!SHOPDB)loadShopDB(()=>{cardKey='';renderCard()});
   card.innerHTML=`<div class="ch"><div><b>${esc((t.e||'')+' '+t.n)}</b><small>${t.shop?'A shop. Players tap it to buy and sell.':'An object. It can\'t fight, move on its own or die.'}</small></div><button data-c="close" aria-label="Close">×</button></div>${t.shop?shopCardHTML(t):''}<label class="note">What players read when they tap it<textarea data-c="note" rows="3" placeholder="A heavy oak table carved with old initials.">${esc(t.note||'')}</textarea></label>${t.shop?'':'<div class="row2"><button data-c="ocont">Let players search it (add things inside)</button><button data-c="oshop">Make it a shop</button></div>'}`;return}
- const m=monOf(t),ef=m&&effM(t,m),key=JSON.stringify([t.caged,t.cond,S.tokens.filter(v=>v.caged).map(v=>v.id+':'+v.x+','+v.y),tokPic(t),t.su,Object.keys(SPL).length>0,t.id,t.n,t.ov,editId,S.monOv&&m&&S.monOv[m.i],t.hp,t.dead,t.looted,t.loot,cardLog[0],cardLog.length,!!m]);
+ const m=monOf(t),ef=m&&effM(t,m),key=JSON.stringify([t.caged,t.cond,S.tokens.filter(v=>v.caged).map(v=>v.id+':'+v.x+','+v.y),tokPic(t),t.su,Object.keys(SPL).length>0,t.id,t.n,t.ov,editId,S.monOv&&m&&S.monOv[m.i],t.hp,t.dead,t.looted,t.loot,cardLog[0],cardLog.length,!!m,!!WORLD]);
  if(key===cardKey&&!card.hidden)return;
  if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;
  cardKey=key;card.hidden=false;
@@ -2219,7 +2248,7 @@ function renderCard(){
  ${cardLog.length?`<div class="log">${cardLog.map(l=>`<div>${l}</div>`).join('')}</div>`:''}
  ${t.dead?lootH:''}
  ${m&&!t.dead?`<div class="abil">${['STR','DEX','CON','INT','WIS','CHA'].map((n,i)=>`<span>${n}<b>${ef.ab[i]}</b>${mod(ef.ab[i])}</span>`).join('')}</div>
- <h4>Actions</h4>${acts(m.x,'x')}${(t.ov&&t.ov.xatk||[]).length?acts(t.ov.xatk,'a'):''}${m.la?`<h4>Legendary actions</h4>${acts(m.la,'l')}`:''}
+ ${t.npc?npcBioHTML(t):''}<h4>Actions</h4>${acts(m.x,'x')}${(t.ov&&t.ov.xatk||[]).length?acts(t.ov.xatk,'a'):''}${m.la?`<h4>Legendary actions</h4>${acts(m.la,'l')}`:''}
  ${casterSC(t)&&!t.dead?spellsHTML(casterSC(t)):''}
  ${m.sa?`<details><summary>Traits</summary>${m.sa.map(([n,d])=>`<p><b>${esc(n)}.</b> ${esc(d)}</p>`).join('')}</details>`:''}
  ${m.re?`<details><summary>Reactions</summary>${m.re.map(([n,d])=>`<p><b>${esc(n)}.</b> ${esc(d)}</p>`).join('')}</details>`:''}`:''}
@@ -2332,14 +2361,14 @@ $('#styles').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!
 const cap=w=>w.charAt(0).toUpperCase()+w.slice(1);
 let curCat='common';
 const trapTok=tr=>({e:tr.e,n:tr.n,s:1,trap:{k:tr.k,dc:tr.dc,save:tr.save,dmg:tr.dmg,ty:tr.ty,cond:tr.cond}});
-function catList(cat,vq){if(cat==='monsters')return MON.length?[...MON].sort((a,b)=>a.n.localeCompare(b.n)).map(monTok):[];if(cat==='objects'){const seen=new Set();return[...CONTS,...LINKS,...LEX.filter(([e])=>{if(seen.has(e))return false;seen.add(e);return true}).map(([e,ws,s,k])=>({e,n:cap(ws[0]),s,k}))]}if(cat==='traps')return TRAPS.map(trapTok);if(cat==='mine')return[...vq,...(S.custom||[])];return[...vq,...CRE]}
+function catList(cat,vq){if(cat==='monsters')return MON.length?[...MON].sort((a,b)=>a.n.localeCompare(b.n)).map(monTok):[];if(cat==='objects'){const seen=new Set();return[...CONTS,...LINKS,...LEX.filter(([e])=>{if(seen.has(e))return false;seen.add(e);return true}).map(([e,ws,s,k])=>({e,n:cap(ws[0]),s,k}))]}if(cat==='traps')return TRAPS.map(trapTok);if(cat==='npcs'){if(!WORLD){loadWorld(()=>{if(curCat==='npcs')renderCre($('#find').value)});return[]}return(WORLD.npcs||[]).slice().sort((a,b)=>(NPCG[a.g]??9)-(NPCG[b.g]??9)||a.n.localeCompare(b.n)).map(npcCre)}if(cat==='mine')return[...vq,...(S.custom||[])];return[...vq,...CRE]}
 function renderCre(q){
  q=q.trim().toLowerCase();
  const vq=(S.variants||[]).filter(v=>!q||v.n.toLowerCase().includes(q)).map(v=>({e:v.e,n:v.n,s:v.s,k:v.k,m:v.m,hp:v.ov.mhp,ov:v.ov,cr:MONI[v.m]?MONI[v.m].cr:null}));
  if(!q)curList=catList(curCat,vq);
  else{const out=[];for(const[e,ws,s,k]of LEX){let b=9,nm=ws[0];for(const w of ws){const v=w===q?0:w.startsWith(q)?1:w.includes(q)?2:9;if(v<b){b=v;nm=w}}if(b<9)out.push({e,n:cap(nm),s,b,k})}
-  out.sort((a,b)=>a.b-b.b);const mf=monFind(q),mn=new Set(mf.map(x=>x.n));curList=[...vq,...LINKS.filter(x=>x.n.toLowerCase().includes(q)),...(S.custom||[]).filter(x=>x.n.toLowerCase().includes(q)),...TRAPS.filter(x=>x.n.toLowerCase().includes(q)).map(trapTok),...mf,...out.filter(x=>!mn.has(x.n)).slice(0,10)]}
- $('#cre').innerHTML=curList.map((c,i)=>`<button data-i="c${i}" aria-pressed="false"><span class="ci"><canvas class="th" width="96" height="96" data-th="c${i}" hidden></canvas><b>${c.e||'•'}</b></span>${esc(c.n)}${c.cr!=null?`<small>CR ${fmtCR(c.cr)}</small>`:''}</button>`).join('')+
+  out.sort((a,b)=>a.b-b.b);const mf=monFind(q),mn=new Set(mf.map(x=>x.n));curList=[...vq,...LINKS.filter(x=>x.n.toLowerCase().includes(q)),...(S.custom||[]).filter(x=>x.n.toLowerCase().includes(q)),...TRAPS.filter(x=>x.n.toLowerCase().includes(q)).map(trapTok),...(WORLD&&WORLD.npcs?WORLD.npcs.filter(o=>o.n.toLowerCase().includes(q)).map(npcCre):[]),...mf,...out.filter(x=>!mn.has(x.n)).slice(0,10)]}
+ $('#cre').innerHTML=curList.map((c,i)=>`<button data-i="c${i}" aria-pressed="false"><span class="ci"><canvas class="th" width="96" height="96" data-th="c${i}" hidden></canvas><b>${c.e||'•'}</b></span>${esc(c.n)}${c.cr!=null?`<small>CR ${fmtCR(c.cr)}</small>`:c.sub?`<small>${esc(c.sub)}</small>`:''}</button>`).join('')+
   (q?`<button data-i="x" aria-pressed="false"><span>+</span>Make “${esc(q)}”</button>`:'');drawThumbs($('#cre'));
 }
 function pickCre(e){const b=e.target.closest('button');if(!b)return;const i=b.dataset.i;
@@ -2349,7 +2378,7 @@ function pickCre(e){const b=e.target.closest('button');if(!b)return;const i=b.da
  if(pending.srd&&MONI[pending.srd]){const m=MONI[pending.srd];pending.m=m.i;pending.hp=m.hp}
  lastPick=pending;setTool('token')}
 $('#find').addEventListener('input',e=>renderCre(e.target.value));
-$('#ctabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;curCat=b.dataset.cat;document.querySelectorAll('#ctabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#find').value='';renderCre('');$('#cre').scrollTop=0;if(curCat==='monsters'&&!MON.length)$('#cre').innerHTML='<p>Loading monsters…</p>'});
+$('#ctabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;curCat=b.dataset.cat;document.querySelectorAll('#ctabs button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#find').value='';renderCre('');$('#cre').scrollTop=0;if(curCat==='monsters'&&!MON.length)$('#cre').innerHTML='<p>Loading monsters…</p>';if(curCat==='npcs'&&(!WORLD||!MON.length))$('#cre').innerHTML='<p>Loading your NPCs…</p>'});
 $('#ownadd').addEventListener('click',()=>{const n=$('#ownn').value.trim();if(!n)return toast('Give it a name first');const e=$('#owne').value.trim().slice(0,4);undoPush();(S.custom=S.custom||[]).push({e,n,s:+$('#owns').value||1,c:e?'':'#5b5466'});$('#ownn').value='';$('#owne').value='';changed();curCat='mine';document.querySelectorAll('#ctabs button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.cat==='mine'));renderCre('');toast(`${n} added. Click it, then click the map.`)});
 $('#find').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const b=$('#cre button');if(b)b.click()}});
 $('#cre').addEventListener('click',pickCre);$('#heroes').addEventListener('click',pickCre);
@@ -2372,7 +2401,7 @@ $('#dupmap').addEventListener('click',()=>{const{a,c}=ensureMaps(),id='m'+Date.n
 $('#maplist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const id=b.closest('[data-m]').dataset.m;
  if(b.dataset.ma==='copen')switchMap(id);if(b.dataset.ma==='send')coSendMap(id);
  if(b.dataset.ma==='open'||b.dataset.ma==='tv')playOnTV(id);if(b.dataset.ma==='edit')enterBg(id);if(b.dataset.ma==='back')exitBg();
- if(b.dataset.ma==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure? Click again';return}mapsSet(mapsGet().filter(m=>m.id!==id));try{localStorage.removeItem('dmtable-map-'+id)}catch(err){}renderMaps()}});
+ if(b.dataset.ma==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Sure? Click again';return}mapsSet(mapsGet().filter(m=>m.id!==id));try{localStorage.removeItem(campKey('dmtable-map-')+id)}catch(err){}renderMaps()}});
 $('#maplist').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.isContentEditable){e.preventDefault();e.target.blur()}});
 $('#maplist').addEventListener('focusout',e=>{if(!e.target.isContentEditable)return;const id=e.target.closest('[data-m]').dataset.m,a=mapsGet(),m=a.find(x=>x.id===id),v=e.target.textContent.trim();if(m&&v){m.n=v;mapsSet(a)}});
 $('#initroll').addEventListener('click',rollInit);
@@ -2468,7 +2497,7 @@ dm.addEventListener('pointerdown',e=>{
 });
 dm.addEventListener('pointermove',e=>{
  if(dtp.has(e.pointerId))dtp.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(dpinch){if(dtp.size===2){const[a,b]=[...dtp.values()],r=dm.getBoundingClientRect(),d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,z=Math.max(6,Math.min(140,dpinch.z*d/dpinch.d)),wx=(dpinch.mx-r.left)/dpinch.z+dpinch.cx,wy=(dpinch.my-r.top)/dpinch.z+dpinch.cy;cam.z=z;cam.x=wx-(mx-r.left)/z;cam.y=wy-(my-r.top)/z}return}
+ if(dpinch){if(dtp.size===2){const[a,b]=[...dtp.values()],r=dm.getBoundingClientRect(),d=Math.hypot(a.x-b.x,a.y-b.y),mx=(a.x+b.x)/2,my=(a.y+b.y)/2,z=Math.max(.4,Math.min(140,dpinch.z*d/dpinch.d)),wx=(dpinch.mx-r.left)/dpinch.z+dpinch.cx,wy=(dpinch.my-r.top)/dpinch.z+dpinch.cy;cam.z=z;cam.x=wx-(mx-r.left)/z;cam.y=wy-(my-r.top)/z}return}
  const p=cellAt(e);hover=p;setCursor();if(!drag)return;
  if(drag.k==='pan'){cam.x=drag.cx-(p.mx-drag.mx)/cam.z;cam.y=drag.cy-(p.my-drag.my)/cam.z}
  else if(drag.k==='tok'){const nx=p.x-drag.dx,ny=p.y-drag.dy;if(nx!==drag.t.x||ny!==drag.t.y){drag.t.dir=Math.atan2(ny-drag.t.y,nx-drag.t.x);drag.t.x=nx;drag.t.y=ny;drag.moved=true;changed()}}
@@ -2503,9 +2532,9 @@ function endDrag(){
 }
 dm.addEventListener('pointerup',endDrag);dm.addEventListener('pointercancel',endDrag);
 for(const ev of['pointerup','pointercancel'])dm.addEventListener(ev,e=>{dtp.delete(e.pointerId);if(dtp.size<2)dpinch=null});
-$('#dzbtns').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;const r=dm.getBoundingClientRect(),cx=r.width/2,cy=r.height/2,wx=cx/cam.z+cam.x,wy=cy/cam.z+cam.y;cam.z=Math.max(6,Math.min(140,cam.z*(b.dataset.z==='in'?1.3:1/1.3)));cam.x=wx-cx/cam.z;cam.y=wy-cy/cam.z});
-if(matchMedia('(pointer: coarse)').matches)$('#dzbtns').hidden=false;
-dm.addEventListener('wheel',e=>{e.preventDefault();const p=cellAt(e),wx=p.mx/cam.z+cam.x,wy=p.my/cam.z+cam.y;cam.z=Math.max(6,Math.min(140,cam.z*(e.deltaY<0?1.12:1/1.12)));cam.x=wx-p.mx/cam.z;cam.y=wy-p.my/cam.z},{passive:false});
+$('#dzbtns').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;if(b.dataset.z==='party')return findParty();const r=dm.getBoundingClientRect(),cx=r.width/2,cy=r.height/2,wx=cx/cam.z+cam.x,wy=cy/cam.z+cam.y;cam.z=Math.max(.4,Math.min(140,cam.z*(b.dataset.z==='in'?1.3:1/1.3)));cam.x=wx-cx/cam.z;cam.y=wy-cy/cam.z});
+
+dm.addEventListener('wheel',e=>{e.preventDefault();const p=cellAt(e),wx=p.mx/cam.z+cam.x,wy=p.my/cam.z+cam.y;cam.z=Math.max(.4,Math.min(140,cam.z*(e.deltaY<0?1.12:1/1.12)));cam.x=wx-p.mx/cam.z;cam.y=wy-p.my/cam.z},{passive:false});
 dm.addEventListener('dblclick',e=>{if(tool!=='select')return;const p=cellAt(e),lab=labelAt(p.mx,p.my);if(lab)return editLabel(lab.id);const dc=S.cells[K(p.x,p.y)];if(dc&&dc.t==='door'&&!hitTok(p.x,p.y)){if(dc.lock&&!dc.open)return toast(`Locked. It needs the ${dc.lock}. Press Unlock first if you want to open it yourself.`);return openDoor(K(p.x,p.y))}const t=hitTok(p.x,p.y);if(t)toggleHid(t)});
 addEventListener('keydown',e=>{
  if(IS_TV)return;
@@ -2528,8 +2557,8 @@ function withLive(fn){if(!bgLive||S===bgLive.S)return fn();const keep=S;editS=ke
 function later(fn,ms){const st=S;return setTimeout(()=>{if(st===S)return fn();if(bgLive&&st===bgLive.S)return withLive(fn);const keep=S;S=st;try{fn()}finally{S=keep}},ms)}
 function liveMapId(){return bgLive?bgLive.id:ensureMaps().c}
 function sMapId(){return bgLive&&S===bgLive.S?bgLive.id:ensureMaps().c}
-function saveMapState(id,st){try{localStorage.setItem('dmtable-map-'+id,JSON.stringify(st));return true}catch(e){toast('Browser storage is full. Remove a map picture or an old map first.');return false}}
-function loadMapState(id){try{return JSON.parse(localStorage.getItem('dmtable-map-'+id))}catch(e){return null}}
+function saveMapState(id,st){try{localStorage.setItem(campKey('dmtable-map-')+id,JSON.stringify(st));return true}catch(e){toast('Browser storage is full. Remove a map picture or an old map first.');return false}}
+function loadMapState(id){try{return JSON.parse(localStorage.getItem(campKey('dmtable-map-')+id))}catch(e){return null}}
 function campaignFrom(src,dst){for(const k of CAMP)dst[k]=src[k];dst.tv=Object.assign(blank().tv,dst.tv||{},{diag:src.tv.diag,aspect:src.tv.aspect,rot:src.tv.rot})}
 function enterBg(id){const{c}=ensureMaps();if(bgLive){if(id===bgLive.id)return exitBg();if(id===c)return;if(!saveMapState(c,S))return}else{if(id===c)return;if(hold){hold=false;$('#hold').checked=false;$('#push').hidden=true;$('#holdnote').hidden=true}if(!saveMapState(c,S))return;bgLive={id:c,S};pushTV();try{localStorage.setItem(MK+'-live',c)}catch(e){}}
  const ns=loadMapState(id)||{};S=Object.assign(blank(),ns);campaignFrom(bgLive.S,S);fixNid();
@@ -2623,7 +2652,7 @@ function travAnim(t,T,z){let dx=0,dy=0,sc=1,al=1,rot=0;
  else if(t.arr){const p=Math.max(0,Math.min(1,(T-t.arr.at)/900));if(p<1){const k=t.arr.k;if(k==='portal'){sc=.2+.8*p;rot=(1-p)*6;al=p}else if(k==='up'||k==='sup'){dy=(1-p)*z*.6;sc=.6+.4*p;al=p}else{dy=-(1-p)*z*.5;sc=.7+.3*p;al=p}}}
  return{dx,dy,sc:Math.max(.05,sc),al:Math.max(0,al),rot}}
 function drawLink(c,t,sx,sy,z,T,al){const R=t.s*z/2,cx=sx+R,cy=sy+R,k=t.link.k;c.save();c.globalAlpha=Math.max(0,al);
- if(k==='town'){const r=t.gate?Math.max(8,R*.9):Math.max(5,Math.min(11,z*.9));c.beginPath();c.arc(cx,cy,r,0,7);c.fillStyle=t.gate?'rgba(63,208,182,.85)':t.pk==='capital'?'rgba(201,162,39,.9)':t.pk==='site'?'rgba(155,93,229,.85)':t.pk==='region'?'rgba(80,160,120,.55)':'rgba(240,220,170,.9)';c.fill();c.lineWidth=2;c.strokeStyle='#2a1d10';c.stroke();if(t.link.map&&!t.gate){c.beginPath();c.arc(cx,cy,r*.4,0,7);c.fillStyle='#2a1d10';c.fill()}if(t.gate&&t.e){c.font=`${Math.round(r*1.2)}px serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(t.e,cx,cy+1)}c.restore();return}
+ if(k==='town'){const r=t.gate?Math.max(8,R*.9):Math.max(5,Math.min(11,z*.9));c.beginPath();c.arc(cx,cy,r,0,7);c.fillStyle=t.gate?'rgba(63,208,182,.85)':t.pk==='job'?(t.done?'rgba(120,200,120,.95)':'rgba(230,90,40,.95)'):t.pk==='disc'?'rgba(110,70,170,.95)':t.pk==='event'?'rgba(120,140,170,.9)':t.pk==='capital'?'rgba(201,162,39,.9)':t.pk==='site'?'rgba(155,93,229,.85)':t.pk==='region'?'rgba(80,160,120,.55)':'rgba(240,220,170,.9)';c.fill();c.lineWidth=2;c.strokeStyle='#2a1d10';c.stroke();if(t.link.map&&!t.gate){c.beginPath();c.arc(cx,cy,r*.4,0,7);c.fillStyle='#2a1d10';c.fill()}if((t.gate||t.site)&&t.e){c.font=`${Math.round(r*1.2)}px serif`;c.textAlign='center';c.textBaseline='middle';c.fillText(t.e,cx,cy+1)}c.restore();return}
  if(k==='portal'){c.globalCompositeOperation='lighter';const g=c.createRadialGradient(cx,cy,0,cx,cy,R*1.6);g.addColorStop(0,'rgba(190,140,255,.55)');g.addColorStop(1,'rgba(90,40,200,0)');c.fillStyle=g;c.fillRect(cx-R*1.6,cy-R*1.6,R*3.2,R*3.2);c.globalCompositeOperation='source-over';
   const g2=c.createRadialGradient(cx,cy,0,cx,cy,R*.9);g2.addColorStop(0,'#f4e8ff');g2.addColorStop(.25,'#9a6cff');g2.addColorStop(.7,'#3a1a8a');g2.addColorStop(1,'rgba(20,10,50,.9)');c.fillStyle=g2;c.beginPath();c.ellipse(cx,cy,R*.88,R*.8,0,0,7);c.fill();
   c.lineWidth=Math.max(1.5,z*.05);for(let i=0;i<5;i++){const a=T/500*(i%2?1:-1)+i*1.3,r=R*(.2+i*.13);c.strokeStyle=`rgba(${200-i*20},${170-i*20},255,${.8-i*.12})`;c.beginPath();c.arc(cx,cy,r,a,a+2.4);c.stroke()}
@@ -2839,7 +2868,7 @@ function roomLootGen(r){const L=ROOMLOOT[baseName(r.n)];if(L)r.pre=baseName(r.n)
 
 /* ---------- player interactions on the TV ---------- */
 function tvAsk(title,body,btns){let el=$('#tvask');if(!el){el=document.createElement('div');el.id='tvask';el.setAttribute('role','dialog');(IS_TV?$('#tvwrap'):document.body).appendChild(el)}
- el.innerHTML=`<div class="tq"><b>${title}</b>${body?`<p>${body}</p>`:''}<div class="row2">${btns.map((b,i)=>`<button data-q="${i}"${i===0?' class="pri"':''}>${esc(b.t)}</button>`).join('')}</div></div>`;el.hidden=false;
+ delete el.dataset.ho;el.innerHTML=`<div class="tq"><b>${title}</b>${body?`<p>${body}</p>`:''}<div class="row2">${btns.map((b,i)=>`<button data-q="${i}"${i===0?' class="pri"':''}>${esc(b.t)}</button>`).join('')}</div></div>`;el.hidden=false;
  el.onclick=e=>{const q=e.target.dataset.q;if(q===undefined){if(e.target===el)el.hidden=true;return}el.hidden=true;const f=btns[+q].fn;if(f)f()}}
 function tvInteract(q){if(S.world){const pin=pinNear(q.x,q.y,(lastTV&&lastTV.z)||8);if(pin){townTV(pin);return true}return false}
  const x=Math.floor(q.x),y=Math.floor(q.y),k=K(x,y),c=S.cells[k];if(!c||!S.fog[k])return false;
@@ -3213,7 +3242,7 @@ function sendAway(mid,k,ids,tid){const moving=ids.map(i=>S.tokens.find(o=>o.id==
  finally{S=keep}
  if(!mem)saveMapState(mid,st);delete MHC[mid];changed();renderMaps();
  toast(`${heroNames(moving)} ${moving.length>1?'are':'is'} now on ${mapName(mid)}. Press Play on TV there to run them.`)}
-function mapHeroes(id){if(!MHC)MHC={};let raw=null;try{raw=localStorage.getItem('dmtable-map-'+id)}catch(e){}if(!raw)return[];const c=MHC[id];if(c&&c.l===raw.length&&c.r0===raw.slice(0,64))return c.h;let h=[];try{h=(JSON.parse(raw).tokens||[]).filter(t=>t.h&&!t.dead&&!t.exit).map(t=>t.n)}catch(e){}MHC[id]={l:raw.length,r0:raw.slice(0,64),h};return h}
+function mapHeroes(id){if(!MHC)MHC={};let raw=null;try{raw=localStorage.getItem(campKey('dmtable-map-')+id)}catch(e){}if(!raw)return[];const c=MHC[id];if(c&&c.l===raw.length&&c.r0===raw.slice(0,64))return c.h;let h=[];try{h=(JSON.parse(raw).tokens||[]).filter(t=>t.h&&!t.dead&&!t.exit).map(t=>t.n)}catch(e){}MHC[id]={l:raw.length,r0:raw.slice(0,64),h};return h}
 function heroGroups(tv){const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit&&(!tv||!t.hid)),seen=new Set(),out=[];
  for(const h of hs){if(seen.has(h.id))continue;seen.add(h.id);const g=[h];for(let i=0;i<g.length;i++)for(const o of hs)if(!seen.has(o.id)&&cheb(o.x,o.y,g[i].x,g[i].y)<=12){seen.add(o.id);g.push(o)}out.push(g)}
  return out.sort((a,b)=>b.length-a.length)}
@@ -3289,7 +3318,7 @@ var COINR=/^\s*(\d[\d,]*)\s*(pp|gp|ep|sp|cp)\s*$/i,CPV={cp:1,sp:10,ep:50,gp:100,
 function normPurse(h){if(!h||!h.inv)return;let add=0;const keep=h.inv.filter(it=>{const m=COINR.exec((it&&it.n)||'');if(m){add+=parseInt(m[1].replace(/,/g,''),10)*CPV[m[2].toLowerCase()];return false}return true});if(add){h.inv=keep;h.cp=(h.cp||0)+add}}
 function fmtCoins(v){v=Math.max(0,Math.round(v||0));const g=Math.floor(v/100),s=Math.floor(v%100/10),c=v%10;return[g?g.toLocaleString()+' gp':'',s?s+' sp':'',c?c+' cp':''].filter(Boolean).join(' ')||'0 gp'}
 function loadShopDB(cb){if(SHOPDB){cb&&cb();return}if(!loadShopDB.p)loadShopDB.p=fetch('shop.json').then(r=>r.json()).then(d=>{SHOPDB=d;SHOPIDX=new Map(d.items.map(i=>[i[0].toLowerCase(),i]));renderShopUI()}).catch(()=>{loadShopDB.p=null});loadShopDB.p.then(()=>{if(SHOPDB&&cb)cb()})}
-function loadWorld(cb){if(WORLD){cb&&cb();return}if(!loadWorld.p)loadWorld.p=fetch('world.json').then(r=>r.json()).then(d=>{WORLD=d}).catch(()=>{loadWorld.p=null;toast('The world details could not load. Try again.')});loadWorld.p.then(()=>{if(WORLD&&cb)cb()})}
+function loadWorld(cb){if(WORLD){cb&&cb();return}if(!loadWorld.p)loadWorld.p=(wpinGet()&&!IS_PLAY&&!IS_TV?decWorld(wpinGet()).then(d=>{WORLD=d;WORLD.full=1}).catch(()=>{try{localStorage.removeItem('tm-wpin')}catch(e){}toast('That world PIN did not work, so your private world stays hidden.');return fetch('world-lite.json').then(r=>r.json()).then(d=>{WORLD=d})}):fetch('world-lite.json').then(r=>r.json()).then(d=>{WORLD=d})).catch(()=>{loadWorld.p=null;toast('The world details could not load. Try again.')});loadWorld.p.then(()=>{if(WORLD&&cb)cb()})}
 function worldPlace(n){return WORLD&&WORLD.places.find(p=>p.n===n)}
 var SHOPT={black:{n:'Black market',e:'🕶️',c:['alchemy','weapons','magic','potions'],rx:/black market|contraband|drug|gambling|stash/i},
  scrolls:{n:'Scroll shop',e:'📜',c:['scrolls'],rx:/scroll|scriptor/i},
@@ -3380,7 +3409,7 @@ function travelText(m){const d=m/24,h=m/48,f=v=>v<1?Math.max(1,Math.round(v*24))
 function worldGo(t,x,y,quiet){const dx=x-t.x,dy=y-t.y,n=Math.max(Math.abs(dx),Math.abs(dy));if(!n)return false;undoPush();
  const grp=t.h?S.tokens.filter(o=>o.h&&!o.dead&&!o.exit&&o!==t&&Math.max(Math.abs(o.x-t.x),Math.abs(o.y-t.y))<=4):[];const T0=now(),sp=Math.max(1,n/1.6);
  for(const o of[t,...grp]){const ox=o.x-t.x,oy=o.y-t.y,ex=Math.max(0,Math.min(S.world.w-1,x+ox)),ey=Math.max(0,Math.min(S.world.h-1,y+oy)),m=Math.max(Math.abs(ex-o.x),Math.abs(ey-o.y)),path=[];for(let i=0;i<=m;i++)path.push([Math.round(o.x+(ex-o.x)*i/Math.max(1,m)),Math.round(o.y+(ey-o.y)*i/Math.max(1,m))]);o.walk={at:T0,path,sp};const id=o.id;later(()=>{const q=S.tokens.find(v=>v.id===id);if(!q||!q.walk)return;q.x=ex;q.y=ey;delete q.walk;changed()},1700)}
- changed();if(!quiet)toast(`${grp.length?'The party':t.n} travels ${travelText(n*(S.world.mi||1))}.`);return true}
+ changed();if(!quiet)toast(`${grp.length?'The party':t.n} travels ${travelText(n*(S.world.mi||1))}.`);if(!quiet&&t.h&&!IS_PLAY&&!IS_TV&&!IS_CODM)later(()=>roadEvent(t,n),1900);return true}
 function buildWorld(){const sc=(WORLD.px||2400)/480;S.world={img:WORLD.img||'world.jpg',w:480,h:480,mi:1};S.fog=FOGALL;S.sky='';S.cells={};S.rooms=[];
  for(const p of WORLD.places)S.tokens.push({id:S.nid++,e:p.k==='capital'?'🏰':p.k==='site'?'◆':p.k==='region'?'🌲':'🏘️',n:p.n,s:1,x:Math.floor(p.x/sc),y:Math.floor(p.y/sc),hid:false,enter:0,link:{k:'town',to:null,map:null},place:p.n,pk:p.k});
  const st=worldPlace('Dolores')||WORLD.places[0],sx=Math.floor(st.x/sc),sy=Math.floor(st.y/sc);let i=0;
@@ -3393,10 +3422,11 @@ function townCardHTML(t){const p=worldPlace(t.place);if(!p)return`<div class="ch
  ${p.k==='region'?'':`<div class="row2"><button data-c="tgo" class="pri">${t.link.map?'Take the party into '+esc(p.n):'Build '+esc(p.n)+' and go in'}</button><button data-c="tbuild">${t.link.map?'Rebuild the town map':'Build the town map only'}</button></div>`}
  ${p.races?`<p class="mut">${p.races.map(r=>`${esc(r[0])} ${Math.round(r[1]*100)}%`).join(' · ')}</p>`:''}
  ${(p.am||p.uq||p.ft)?`<h4>Places in ${esc(p.n)}</h4><div class="tchips">${chips(p.am)}${chips(p.uq)}${chips(p.ft)}</div>`:''}
- ${p.npc&&p.npc.length?`<h4>Notable people</h4><div class="tchips">${chips(p.npc)}</div>`:''}
+ ${(()=>{const ppl=townNPCs(p),qn=new Set((WORLD.quests||[]).map(q=>q.n.toLowerCase())),rest=(p.npc||[]).filter(n=>!npcByName(n)&&!qn.has(String(n).toLowerCase()));return(ppl.length?`<h4>People in ${esc(p.n)}</h4>${ppl.map(npcDetails).join('')}`:'')+(rest.length?`<h4>Also listed</h4><div class="tchips">${chips(rest)}</div>`:'')})()}
  ${p.tr&&p.tr.length?`<h4>Travel</h4><div class="tchips">${p.tr.map(r=>`<span class="tchip">${esc(r[0])} · ${r[1]} day${r[1]===1?'':'s'}</span>`).join('')}</div>`:''}
- ${p.q&&p.q.length?`<h4>Quests</h4><div class="tchips">${chips(p.q)}</div>`:''}
+ ${(()=>{const qs=(WORLD.quests||[]).map((q,i)=>[q,i]).filter(([q])=>q.tw&&q.tw.includes(p.n));return qs.length?`<h4>Quests here</h4>${qs.map(([q,i])=>`<details><summary>📜 ${esc(q.n)}${q.ch?' · '+esc(q.ch):''}</summary>${questHTML(q,i)}</details>`).join('')}`:(p.q&&p.q.length?`<h4>Quests</h4><div class="tchips">${chips(p.q)}</div>`:'')})()}
  ${p.b&&p.b.length?`<h4>Your notes</h4>${p.b.map((b,i)=>`<details><summary>${esc(b.n)}${b.i&&b.i.length?' · shop':''}</summary><p class="tnote">${esc(b.x||'').replace(/\n/g,'<br>')}</p>${b.i&&b.i.length?`<button data-c="tshop" data-i="${i}">Open its shop (${b.i.length} items)</button>`:''}</details>`).join('')}`:''}
+ ${p.k==='region'?'':jobBoardHTML(p)}
  ${p.k==='region'?'':`<h4>Shop in ${esc(p.n)}</h4><div class="row2"><select data-c="tshtype" aria-label="Kind of shop">${Object.entries(SHOPT).map(([k,v])=>`<option value="${k}">${v.e} ${esc(v.n)}</option>`).join('')}</select><button data-c="tshgo">Open</button></div><p class="mut">Prices use ${esc(p.n)}'s rates from your price list.</p>`}`}
 var BLD=[[/city hall|town hall|court|council|mint|counting|bank|real estate|town center|city square/i,{w:12,h:9,st:'stone',d:['🪑','🪑','💰','📜'],mon:'noble'}],
  [/palace|castle|fortress|keep|citadel|estate|mansion|manor|hall\b/i,{w:16,h:11,st:'stone',d:['👑','🕯️','🕯️','🛡️','⚔️'],mon:'noble'}],
@@ -3413,7 +3443,7 @@ var BLD=[[/city hall|town hall|court|council|mint|counting|bank|real estate|town
 function bldSpec(n){for(const[rx,s]of BLD)if(rx.test(n))return s;return BLD[BLD.length-1][1]}
 function keeperName(txt){const m=/^(?:[A-Z][\w ]{0,20}?(?:keep(?:er)?|tender|owner|mayor|smith|priest|manager|master|leader|chief|captain|head|proprietor|banker|clerk|librarian|curator)[^:\n]{0,20}):\s*([A-Z][\w'’-]+(?: [A-Z][\w'’-]+)?)/m.exec(txt||'')||/^([A-Z][a-z'’-]+(?: [A-Z][a-z'’-]+)?) is an? \d+ year old/m.exec(txt||'');return m&&m[1].length>2&&!/^(The|This|That|He|She|They|An|It)$/.test(m[1])?m[1]:''}
 function genTown(p,worldId,pinId){const pop=p.pop||(p.k==='site'?100:400),big=pop>15000?4:pop>5000?3:pop>1000?2:1,W=[56,76,96,120][big-1],H=[42,56,70,86][big-1];
- const ground=p.k==='site'?'dirt':'grass',road=big>=2?'road':'dirt';for(let y=0;y<H;y++)for(let x=0;x<W;x++)S.cells[K(x,y)]={t:'floor',s:ground};
+ const ter=terrainNear(p.n),ground=p.k==='site'?'dirt':groundFor(ter),road=big>=2?'road':'dirt';S.bgk=ter;for(let y=0;y<H;y++)for(let x=0;x<W;x++)S.cells[K(x,y)]={t:'floor',s:ground};
  const g=S.nid++;for(const k in S.cells)S.cells[k].r=g;S.rooms.push({id:g,n:p.n,x:0,y:0,w:W,h:H,info:townInfo(p)});S.sky='day';
  const used=new Set(),mark=(x0,y0,w,h)=>{for(let y=y0-1;y<=y0+h;y++)for(let x=x0-1;x<=x0+w;x++)used.add(K(x,y))},free=(x0,y0,w,h)=>{if(x0<1||y0<1||x0+w>W-1||y0+h>H-1)return false;for(let y=y0-1;y<=y0+h;y++)for(let x=x0-1;x<=x0+w;x++)if(used.has(K(x,y)))return false;return true};
  const hr=[],vr=[],rowH=y=>{for(let x=0;x<W;x++)for(let j=0;j<3;j++){S.cells[K(x,y+j)]={t:'floor',s:road,r:g};used.add(K(x,y+j))}hr.push(y)},colV=x=>{for(let y=0;y<H;y++)for(let j=0;j<3;j++){S.cells[K(x+j,y)]={t:'floor',s:road,r:g};used.add(K(x+j,y))}vr.push(x)};
@@ -3435,20 +3465,22 @@ function genTown(p,worldId,pinId){const pop=p.pop||(p.k==='site'?100:400),big=po
  for(const b of placed){if(b.house)continue;const doc=(p.b||[]).find(o=>o.n===b.n),kt=keeperName(doc&&doc.x),mi=MONI[b.sp.mon]?b.sp.mon:'commoner';
   if(MONI[mi]){const m=MONI[mi],t={id:S.nid++,...monTok(m),x:b.x0+1,y:b.y0+1,hid:false,enter:0,dir:Math.PI/2,hp:m.hp,mhp:m.hp};delete t.cr;t.n=kt?kt:({noble:'Official',guard:'Guard',priest:'Priest',mage:'Scholar'}[mi]||'Keeper')+' of '+b.n;S.tokens.push(t)}
   const st=doc&&doc.i&&doc.i.length?(shopTypeOf(b.n)||'general'):(/council|order|school|college|guild|temple|hall|court|palace|castle|garrison|barracks|retreat|circle|cult|sewer|fountain|quarry|mine|farm|bank|real estate|counting|house|park/i.test(b.n)?null:shopTypeOf(b.n));if(st){S.tokens.push({id:S.nid++,e:'🏪',n:b.n+' counter',s:1,x:b.x0+b.w-2,y:b.y0+1,hid:false,enter:0,obj:1,shop:{type:st,town:p.n,b:b.n,items:doc&&doc.i&&doc.i.length?doc.i:null}})}}
+ if(WORLD&&WORLD.npcs){townNPCs(p).forEach((o,i)=>{const cre=npcCre(o);const b=placed.find(b=>!b.house&&b.n.length>4&&o.bio&&o.bio.toLowerCase().includes(b.n.toLowerCase()));let x,y;if(b){x=b.x0+Math.min(b.w-2,3);y=b.y0+Math.min(b.h-2,3)}else{x=cx-3+(i%6)*2;y=i<6?cy+5:cy-3-2*Math.floor((i-6)/6)}
+  const c=S.cells[K(x,y)];if(!c||c.t!=='floor'){x=cx+(i%3);y=cy+1}const t={id:S.nid++,...cre,x,y,hid:false,enter:0,dir:Math.PI/2,hp:cre.hp,mhp:cre.hp};delete t.cr;delete t.sub;S.tokens.push(t)})}
  if(big>=2){const stalls=[['general','Market stall'],['food','Food stall'],['tailor','Cloth stall'],['jeweler','Trinket stall']];stalls.forEach(([ty,n],i)=>S.tokens.push({id:S.nid++,e:'🏪',n,s:1,x:cx-2+(i%2)*6,y:cy-2+Math.floor(i/2)*6,hid:false,enter:0,obj:1,shop:{type:ty,town:p.n,b:n}}));
   if(MONI.guard)for(let i=0;i<Math.min(6,big*2);i++){const m=MONI.guard,t={id:S.nid++,...monTok(m),x:i%2?cx+4:cx-2,y:cy+(i<2?-4:i<4?6:1),hid:false,enter:0,dir:Math.PI/2,hp:m.hp,mhp:m.hp};delete t.cr;t.n='Town guard';S.tokens.push(t)}}
- for(let i=0;i<W*H/60;i++){const x=Math.floor(Math.random()*W),y=Math.floor(Math.random()*H),c=S.cells[K(x,y)];if(c&&c.s===ground&&!c.d&&!used.has(K(x,y)))c.d=Math.random()<.75?'🌲':'🌳'}
+ for(let i=0;i<W*H/60;i++){const x=Math.floor(Math.random()*W),y=Math.floor(Math.random()*H),c=S.cells[K(x,y)];if(c&&c.s===ground&&!c.d&&!used.has(K(x,y)))c.d=pick(treesFor(ter))}
  const gates=[];for(const[gx,gy]of[[0,cy+1],[W-1,cy+1]]){const t={id:S.nid++,e:'🗺️',n:'Road to the world map',s:1,x:gx,y:gy,hid:false,enter:0,link:{k:'town',to:pinId,map:worldId,party:true},gate:1};S.tokens.push(t);gates.push(t)}
  reveal(Object.keys(S.cells),1);S.tv.zoom=1;S.tv.x=Math.round(cx-visCols()/2);S.tv.y=Math.round(cy-visRows()/2);return gates[0]}
-function buildTown(pin){const p=worldPlace(pin.place);if(!p){toast('No details for this place yet');return null}
- const worldId=sMapId(),a=mapsGet();let mid=pin.link.map&&a.some(m=>m.id===pin.link.map)?pin.link.map:null;if(!mid){mid='m'+Date.now()+Math.floor(Math.random()*999);a.push({id:mid,n:p.n});mapsSet(a)}
- const keep=S,st=Object.assign(blank(),{});campaignFrom(keep,st);S=st;let gate=null;try{fixNid();gate=genTown(p,worldId,pin.id);fixNid()}finally{S=keep}
+function buildTown(pin){const p=pin.place?worldPlace(pin.place):null;if(!p&&!pin.site){toast('No details for this place yet');return null}const nm=p?p.n:pin.site.n;
+ const worldId=sMapId(),a=mapsGet();let mid=pin.link.map&&a.some(m=>m.id===pin.link.map)?pin.link.map:null;if(!mid){mid='m'+Date.now()+Math.floor(Math.random()*999);a.push({id:mid,n:nm,g:(a.find(m=>m.id===worldId)||{}).g||'world'});mapsSet(a)}
+ const keep=S,st=Object.assign(blank(),{});campaignFrom(keep,st);S=st;let gate=null;try{fixNid();gate=pin.site?(pin.site.th==='wild'?genWild(pin.site,worldId,pin.id):genSite(pin.site,worldId,pin.id)):siteTheme(p)?genSite({th:siteTheme(p),n:p.n,lvl:partyLvl(),info:townInfo(p),ter:terrainNear(p.n)},worldId,pin.id):genTown(p,worldId,pin.id);fixNid()}finally{S=keep}if(pin.site&&pin.site.job){const j=jobById(pin.site.job);if(j)j.map=mid}
  saveMapState(mid,st);pin.link.map=mid;pin.link.to=gate?gate.id:null;changed();renderMaps();return mid}
-function enterTown(pin){if(!pin.link.map&&!buildTown(pin))return;const h=S.tokens.find(o=>o.h&&!o.dead&&!o.exit&&!o.hid);if(!h){switchMap(pin.link.map);toast(`Now editing ${pin.place}. Put the party on the map from the Players tab.`);return}
+function enterTown(pin){if(!S.world)return toast('Go back to the world map first.');if(!pin.link.map&&!buildTown(pin))return;const h=S.tokens.find(o=>o.h&&!o.dead&&!o.exit&&!o.hid);if(!h){switchMap(pin.link.map);toast(`Now editing ${pin.place||pin.site.n}. Put the party on the map from the Players tab.`);return}
  h.x=pin.x;h.y=pin.y;travel(pin,h,true)}
 
-function townTV(pin){const show=()=>{const p=worldPlace(pin.place);if(!p)return;const L=[];if(p.size||p.pop)L.push(esc([p.size,p.c,p.pop?'population '+p.pop.toLocaleString():''].filter(Boolean).join(' · ')));if(p.races)L.push(esc(p.races.map(r=>`${r[0]} ${Math.round(r[1]*100)}%`).join(', ')));const pl=[...(p.am||[]),...(p.uq||[]),...(p.ft||[])];if(pl.length)L.push('<b>Places:</b> '+esc(pl.join(', ')));if(p.tr&&p.tr.length)L.push('<b>Travel:</b> '+esc(p.tr.map(r=>`${r[0]} ${r[1]} day${r[1]===1?'':'s'}`).join(', ')));
- const hero=S.tokens.find(o=>o.h&&!o.dead&&!o.exit&&(!IS_PLAY||IS_TABLE||!myHero||o.h===myHero)),btn=[];if(hero&&p.k!=='region')btn.push({t:'Travel here',fn:()=>sendUp('pgo',{tid:hero.id,x:pin.x+.5,y:pin.y+1.5})});if(p.k!=='region')btn.push({t:'Shop here',fn:()=>openShop({type:'general',town:p.n})});btn.push({t:'Close'});
+function townTV(pin){if(pin.site)return siteTV(pin);const show=()=>{const p=worldPlace(pin.place);if(!p)return;const L=[];if(p.size||p.pop)L.push(esc([p.size,p.c,p.pop?'population '+p.pop.toLocaleString():''].filter(Boolean).join(' · ')));if(p.races)L.push(esc(p.races.map(r=>`${r[0]} ${Math.round(r[1]*100)}%`).join(', ')));const pl=[...(p.am||[]),...(p.uq||[]),...(p.ft||[])];if(pl.length)L.push('<b>Places:</b> '+esc(pl.join(', ')));if(p.tr&&p.tr.length)L.push('<b>Travel:</b> '+esc(p.tr.map(r=>`${r[0]} ${r[1]} day${r[1]===1?'':'s'}`).join(', ')));
+ const hero=S.tokens.find(o=>o.h&&!o.dead&&!o.exit&&(!IS_PLAY||IS_TABLE||!myHero||o.h===myHero)),btn=[];if(hero&&p.k!=='region')btn.push({t:'Travel here',fn:()=>sendUp('pgo',{tid:hero.id,x:pin.x+.5,y:pin.y+1.5})});if(p.k!=='region')btn.push({t:'Shop here',fn:()=>openShop({type:'general',town:p.n})});btn.push({t:'Close'});const jb=(S.jobs||[]).filter(j=>j.town===p.n&&j.st==='open');if(jb.length)L.push('<b>Job board:</b> '+esc(jb.map(j=>j.n).join(' · ')));
  tvAsk(`${esc(pin.e)} ${esc(p.n)}`,L.join('<br>'),btn)};if(WORLD)show();else loadWorld(show)}
 if(!IS_TV){
  card.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=S.tokens.find(o=>o.id===sel);if(!t)return;const c=b.dataset.c;
@@ -3456,7 +3488,8 @@ if(!IS_TV){
   if(c==='oshop'){undoPush();t.shop={type:shopTypeOf(t.n)||'general',town:''};t.obj=1;cardKey='';changed();renderCard();renderSel();return}
   if(c==='shopen'&&t.shop){openShop({...t.shop,b:t.shop.b||(t.n!=='Shop counter'?t.n:'')});return}
   if(c==='shtv'&&t.shop){if(S.shop&&S.shop.t){S.shop=null;toast('Shop closed for the players')}else{S.shop={...t.shop,b:t.shop.b||(t.n!=='Shop counter'?t.n:''),t:Date.now()};toast('The players see the shop now')}cardKey='';changed();renderCard();renderShopUI();return}
-  if(t.link&&t.link.k==='town'&&t.place){
+  if(t.link&&t.link.k==='town'&&(t.place||t.site)){
+   if(jobBtn(c,b,t))return;
    if(c==='tgo'){if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');enterTown(t);return}
    if(c==='tbuild'){if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');if(buildTown(t)){cardKey='';renderCard();toast(`${t.place} is built. It's in your Maps list too.`)}return}
    if(c==='tshop'){const p=worldPlace(t.place),bb=p&&p.b&&p.b[+b.dataset.i];if(bb)openShop({type:shopTypeOf(bb.n)||'general',town:p.n,b:bb.n,items:bb.i});return}
@@ -3468,7 +3501,252 @@ if(!IS_TV){
  $('#shtv').addEventListener('click',()=>{S.shop={type:$('#shtype').value||'general',town:$('#shtown').value,t:Date.now()};changed();renderShopUI();toast('The players see the shop now')});
  $('#shclose').addEventListener('click',()=>{S.shop=null;changed();renderShopUI();toast('Shop closed for the players')});
  setTimeout(()=>{renderShopUI();loadShopDB()},300);
+ $('#qsel').addEventListener('change',renderQuestUI);
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-qh],[data-npcput]');if(!b)return;
+  if(b.dataset.qh){const[i,j]=b.dataset.qh.split(':').map(Number),q=WORLD&&WORLD.quests[i],h=q&&q.h&&q.h[j];if(h)showHandout(h.n,h.x);return}
+  const o=npcById(b.dataset.npcput);if(!o)return;if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');pending={...npcCre(o),key:'npc'};lastPick=pending;setTool('token');toast(`Click the map where ${o.n} should stand`)});
+ setTimeout(()=>loadWorld(renderQuestUI),1500);
+ $('#encrate').addEventListener('change',e=>{S.encRate=+e.target.value;changed()});
+ $('#areak').addEventListener('change',e=>{undoPush();S.bgk=e.target.value||null;regroundArea();changed()});
+ $('#seasonk').addEventListener('change',e=>{undoPush();S.season=e.target.value||null;regroundArea();changed()});
+ setInterval(()=>{const a=$('#areak'),b=$('#seasonk');if(a&&document.activeElement!==a)a.value=S.bgk||'';if(b&&document.activeElement!==b)b.value=S.season||''},1500);
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-jb]');if(!b)return;const[a,id]=b.dataset.jb.split(':');jobAct(a,id)});
+ $('#wpingo').addEventListener('click',async()=>{const v=$('#wpin').value.trim();if(!/^\d{4}$/.test(v))return toast('The PIN is 4 digits');try{const d=await decWorld(v);try{localStorage.setItem('tm-wpin',v)}catch(e){}WORLD=d;WORLD.full=1;loadWorld.p=Promise.resolve();$('#wpin').value='';renderTpls();renderMaps();renderWpin();renderQuestUI();toast('Your world is unlocked on this device')}catch(e){toast('That PIN is not right')}});
+ $('#wpinlock').addEventListener('click',()=>{try{localStorage.removeItem('tm-wpin')}catch(e){}WORLD=null;loadWorld.p=null;renderTpls();renderMaps();renderWpin();toast('Your world is hidden on this device again')});
+ setTimeout(()=>{renderWpin();renderJobsUI();renderSaves()},400);
+ $('#saveadd').addEventListener('click',()=>{const n=$('#savename').value.trim();if(!n)return toast('Give the save a name');const a=savesGet(),id='s'+Date.now().toString(36);a.push({id,n});savesSet(a);$('#savename').value='';toast(`Opening ${n}…`);saveSwitch(id)});
+ $('#savelist').addEventListener('click',e=>{const b=e.target.closest('[data-sa]');if(!b)return;const id=b.closest('[data-sv]').dataset.sv;
+  if(b.dataset.sa==='open')return saveSwitch(id);
+  if(b.dataset.sa==='del'){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Delete its maps too? Click again';return}const sfx='@'+id;try{Object.keys(localStorage).filter(k=>k.endsWith(sfx)||k.includes(sfx)).forEach(k=>localStorage.removeItem(k))}catch(err){}savesSet(savesGet().filter(v=>v.id!==id));renderSaves();toast('Save deleted')}});
 }
+
+/* ---------- your NPCs and quests ---------- */
+var NPCG={'People':0,'Monsters & bosses':1,'Guards, soldiers & stock NPCs':2},hoT=0;
+function nkey(n){return String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function npcById(id){return WORLD&&WORLD.npcs?WORLD.npcs.find(o=>o.id===id):null}
+function npcByName(n){const k=nkey(n);return k&&WORLD&&WORLD.npcs?WORLD.npcs.find(o=>nkey(o.n)===k):null}
+function npcCre(o){const m=MONI[o.b]||MONI.commoner;if(!m)return{e:o.e,n:o.n,s:1,npc:o.id,sub:o.tw?o.tw[0]:''};
+ const ov={ac:o.ac||m.ac,mhp:o.hp||m.hp,sp:o.sp||m.sp,ab:[...(o.ab||m.ab)]};
+ const xa=(o.atk||[]).filter(a=>a[0]).map(a=>({n:a[0],b:parseInt(a[1])||0,dm:parseDm(a[2]||'1d4'),d:'reach 5 ft.'}));if(xa.length)ov.xatk=xa;
+ return{...monTok(m),e:m.i===o.b&&dragonFor(m)?emojiFor(m):o.e,n:o.n,hp:ov.mhp,ov,npc:o.id,cr:null,sub:o.tw&&o.tw.length?o.tw[0]:({'Monsters & bosses':'Boss','Guards, soldiers & stock NPCs':'Stock NPC'}[o.g]||'')}}
+function townNPCs(p){if(!WORLD||!WORLD.npcs)return[];const out=WORLD.npcs.filter(o=>o.tw&&o.tw.includes(p.n));for(const n of p.npc||[]){const o=npcByName(n);if(o&&!out.includes(o))out.push(o)}return out}
+function nl(x){return esc(x).replace(/\n/g,'<br>')}
+function npcInfo(o){const L=[o.cls,o.race,o.al,o.ac?'AC '+o.ac:'',o.hp?'HP '+o.hp:''].filter(Boolean).join(' · ');
+ return`${L?`<p class="mut">${esc(L)}</p>`:''}${o.bio?`<p class="tnote">${nl(o.bio)}</p>`:''}${o.sheet?`<p class="tnote">${nl(o.sheet)}</p>`:''}${!o.bio&&!o.sheet?'<p class="mut">Only a name on file so far.</p>':''}`}
+function npcDetails(o){return`<details><summary>${esc(o.e)} ${esc(o.n)}${o.cls?' · '+esc(o.cls):''}</summary>${npcInfo(o)}<button data-npcput="${esc(o.id)}">Put ${esc(o.n)} on the map</button></details>`}
+function npcBioHTML(t){if(!WORLD){loadWorld(()=>{cardKey='';renderCard()});return''}const o=npcById(t.npc);return o?`<details class="npcb"><summary>About ${esc(o.n)}${o.tw&&o.tw.length?' · '+esc(o.tw.join(', ')):''}</summary>${npcInfo(o)}</details>`:''}
+function questHTML(q,i){const meta=[q.ch?'Main story, '+q.ch:'Side quest',q.c,q.tw&&q.tw.length?'in '+q.tw.join(', '):(q.loc||'')].filter(Boolean).join(' · ');
+ return`<div class="qcard"><p class="mut">${esc(meta)}</p>${q.giver?`<p><b>Given by</b> ${esc(q.giver)}</p>`:''}${q.rew?`<p><b>Reward</b> ${esc(q.rew)}</p>`:''}<div class="tnote qtext">${q.x?nl(q.x):'<i>No notes in this quest file yet.</i>'}</div>${(q.h||[]).length?`<h4>Handouts</h4>${q.h.map((h,j)=>`<div class="li"><span>📜 ${esc(h.n)}</span><button data-qh="${i}:${j}">${S.handout&&S.handout.t&&S.handout.n===h.n?'Hide from players':'Show to players'}</button></div>`).join('')}`:''}</div>`}
+function renderQuestUI(){const s=$('#qsel'),box=$('#qbox');if(!s||!box||!WORLD||!WORLD.quests)return;
+ if(!s.querySelector('optgroup')){const gs={};WORLD.quests.forEach((q,i)=>{const g=q.ch?'Main story · '+q.ch:'Side quests · '+(q.c||'Anywhere');(gs[g]=gs[g]||[]).push(`<option value="${i}">${esc(q.n)}${q.tw&&q.tw.length?' — '+esc(q.tw[0]):''}</option>`)});s.innerHTML=`<option value="">Pick a quest (${WORLD.quests.length})…</option>`+Object.entries(gs).map(([g,o])=>`<optgroup label="${esc(g)}">${o.join('')}</optgroup>`).join('')}
+ const q=s.value===''?null:WORLD.quests[+s.value];box.innerHTML=q?`<h4>${esc(q.n)}</h4>${questHTML(q,+s.value)}`:`<p class="mut">Each town's card on the world map also lists the quests and people found there.</p>`}
+function showHandout(n,x){if(S.handout&&S.handout.t&&S.handout.n===n){S.handout=null;toast('Handout hidden from the players')}else{S.handout={n,x,t:Date.now()};toast(`The players see “${n}” now`)}changed();renderQuestUI();if(sel){cardKey='';renderCard()}}
+function handoutCheck(){if(!(IS_TV||IS_PLAY||localTV))return;const h=S.handout;
+ if(h&&h.t&&h.t!==hoT){hoT=h.t;tvAsk('📜 '+esc(h.n),nl(h.x||''),[{t:'Close'}]);const el=$('#tvask');if(el)el.dataset.ho='1'}
+ else if((!h||!h.t)&&hoT){hoT=0;const el=$('#tvask');if(el&&el.dataset.ho){el.hidden=true;delete el.dataset.ho}}}
+
+/* ---------- private world PIN ---------- */
+function wpinGet(){try{return localStorage.getItem(campKey('tm-wpin'))||''}catch(e){return''}}
+function worldOK(){return!!wpinGet()}
+function renderWpin(){const a=$('#wpinrow');if(!a)return;const ok=worldOK();$('#wpin').closest('label').hidden=ok;$('#wpingo').hidden=ok;$('#wpinlock').hidden=!ok}
+async function decWorld(pin){const e=await(await fetch('world.enc')).json(),b=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+ const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+ const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(e.s),iterations:e.it,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b(e.iv)},key,b(e.ct))))}
+
+/* ---------- find the party ---------- */
+function findParty(){const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit);if(!hs.length)return toast('No heroes on this map. Put the party on it from the Players tab.');
+ const r=dm.getBoundingClientRect(),x0=Math.min(...hs.map(t=>t.x)),x1=Math.max(...hs.map(t=>t.x+(t.s||1))),y0=Math.min(...hs.map(t=>t.y)),y1=Math.max(...hs.map(t=>t.y+(t.s||1)));
+ const fit=Math.min(r.width/(x1-x0+12),r.height/(y1-y0+10));cam.z=Math.max(.4,Math.min(60,Math.max(fit,S.world?6:20)));cam.x=(x0+x1)/2-r.width/2/cam.z;cam.y=(y0+y1)/2-r.height/2/cam.z;
+ const h=hs[0];sel=h.id;renderSel();toast(hs.length>1?'Here is the party':'Here is '+h.n)}
+
+/* ---------- the living world: sites, jobs, road events ---------- */
+function pick(a){return a[Math.floor(Math.random()*a.length)]}
+function rint(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+function partyLvl(){const hs=S.heroes||[];if(!hs.length)return 3;return Math.max(1,Math.round(hs.reduce((a,h)=>a+lvlOf(h),0)/hs.length))}
+var SITEPOOL={cave:['giant-rat','kobold','goblin','giant-bat','wolf','hobgoblin','giant-spider','bugbear','dire-wolf','ogre','owlbear','phase-spider','troll','hill-giant','umber-hulk','roper','behir','purple-worm'],
+ crypt:['skeleton','zombie','ghoul','shadow','specter','ghast','wight','ghost','mummy','wraith','vampire-spawn','revenant','mummy-lord','vampire','lich'],
+ camp:['bandit','cultist','thug','scout','orc','berserker','bandit-captain','veteran','cult-fanatic','gladiator','knight','assassin','mage'],
+ tower:['animated-armor','flying-sword','cultist','imp','gargoyle','cult-fanatic','mage','flesh-golem','clay-golem','stone-golem','archmage','iron-golem'],
+ lair:['wolf','worg','dire-wolf','giant-hyena','owlbear','griffon','manticore','wyvern','chimera','young-green-dragon','young-red-dragon','hydra','adult-green-dragon','adult-red-dragon'],
+ bog:['giant-frog','lizardfolk','crocodile','swarm-of-insects','will-o-wisp','green-hag','shambling-mound','troll','young-black-dragon','hydra'],
+ ruin:['kobold','goblin','orc','gnoll','hobgoblin','wererat','orc-war-chief','gargoyle','minotaur','ettin','hill-giant','stone-giant','young-blue-dragon'],
+ frost:['ice-mephit','winter-wolf','yeti','frost-giant','young-white-dragon','abominable-yeti','remorhaz','ice-devil','adult-white-dragon']};
+var SITESTY={cave:['cave',1],crypt:['crypt',0],camp:['wood',0],tower:['stone',0],lair:['cave',1],bog:['dirt',1],ruin:['stone',0],frost:['snow',1]};
+var SITEDECO={cave:['🪨','🍄','💧','🦴','🕸️'],crypt:['⚰️','🕯️','🦴','💀','⚱️'],camp:['🔥','🛏️','🪵','🛢️','📦'],tower:['📚','🔮','🕯️','⚗️','📜'],lair:['🦴','🦴','🪨','💰','🥚'],bog:['🍄','🌿','💧','🪵'],ruin:['🪨','🗿','🛡️','⚔️','🕯️'],frost:['❄️','🧊','🪨','🦴']};
+var ROOMN={cave:['Cave mouth','Dripping tunnel','Fungus grotto','Underground pool','Bone pit','Crystal hollow','Collapsed gallery','Narrow crawl','Echoing chamber','Deep den'],
+ crypt:['Antechamber','Hall of the dead','Ossuary','Burial niches','Embalming room','Flooded crypt','Shrine of bones','Sealed tomb','Sarcophagus hall','Inner sanctum'],
+ camp:['Lookout','Supply tent','Sleeping tent','Cook tent','Stockade','Armory tent','Prisoner pen','Loot tent','Officers tent','Leader\'s tent'],
+ tower:['Entry hall','Library','Laboratory','Summoning room','Storeroom','Observatory','Golem workshop','Study','Vault','Top chamber'],
+ lair:['Mouth of the lair','Gnawed bones','Nest','Narrow pass','Feeding ground','Hoard cave','Sleeping hollow','Den'],
+ bog:['Muddy bank','Sunken path','Reed maze','Rotten hut','Black pool','Witch\'s hollow','Drowned shrine','Heart of the mire'],
+ ruin:['Broken gate','Courtyard','Collapsed barracks','Old chapel','Guardroom','Cellar','Great hall','Throne room','Armory','Keep tower'],
+ frost:['Ice tunnel','Frozen hall','Glacier crack','Icicle cave','Frozen lake','Bone cold den','Throne of ice','Heart of the glacier']};
+var SITEK={cave:['Cavern','Cave','Mine','Grotto'],crypt:['Barrow','Crypt','Tomb','Catacombs'],camp:['Camp','Hideout','Redoubt'],tower:['Tower','Spire','Sanctum'],lair:['Lair','Den','Nest'],bog:['Mire','Bog','Fen'],ruin:['Ruins','Fort','Keep'],frost:['Icecave','Frostkeep','Glacier Hall']};
+var SITEE={cave:'🕳️',crypt:'⚰️',camp:'⛺',tower:'🗼',lair:'🐾',bog:'🌿',ruin:'🏚️',frost:'❄️',wild:'⚔️'};
+function siteName(th){return pick(['Bleak','Raven','Frost','Ash','Gloom','Wolf','Stone','Black','Hollow','Iron','Dread','Mist','Thorn','Grim','Silver','Broken','Red','Old','Shadow','Cinder'])+pick(['rock','moor','fell','hold','mere','wood','reach','crag','vale','hollow','barrow','watch','fang','spire','deep'])+' '+pick(SITEK[th]||['Ruins'])}
+function siteTheme(p){if(!p||p.k!=='site')return null;const n=p.n;
+ if(/crypt|tomb|grave(?!yard)|necro|dead|battlefield|haunted/i.test(n))return'crypt';if(/ice|frost|snow|sleet/i.test(n))return'frost';
+ if(/bog|swamp|marsh|mire/i.test(n))return'bog';if(/cave|cavern|mine|grotto|hollow/i.test(n))return'cave';
+ if(/tower|wizard/i.test(n))return'tower';if(/lair|graveyard|dragon|rift/i.test(n))return'lair';if(/ruin|fort/i.test(n))return'ruin';return p.k==='site'?'ruin':null}
+function poolMon(th){return(SITEPOOL[th]||SITEPOOL.ruin).map(i=>MONI[i]).filter(Boolean)}
+function pickFoes(th,lvl){const P=poolMon(th);if(!P.length)return{min:[MONI.bandit||MON[0]],boss:MONI['bandit-captain']||MON[0]};
+ const min=P.filter(m=>m.cr<=Math.max(.25,lvl/3)),bo=P.filter(m=>m.cr>=Math.max(.5,lvl-1)&&m.cr<=lvl+3);
+ return{min:min.length?min.slice(-4):[P[0]],boss:bo.length?pick(bo):P.slice().sort((a,b)=>Math.abs(a.cr-lvl-1)-Math.abs(b.cr-lvl-1))[0]}}
+function mkMon(m,x,y,hid,n){const t={id:S.nid++,...monTok(m),x,y,hid,enter:0,dir:Math.PI/2,hp:m.hp,mhp:m.hp};delete t.cr;if(n)t.n=n;S.tokens.push(t);return t}
+function siteGate(x,y,worldId,pinId,n){const t={id:S.nid++,e:'🗺️',n:n||'Back to the world map',s:1,x,y,hid:false,enter:0,link:{k:'town',to:pinId,map:worldId,party:true},gate:1};S.tokens.push(t);return t}
+function chestTok(x,y,lvl,extra,hid){const loot=rollChest(lvl>=11?'hoard':lvl>=5?'rich':'std').map(n=>({n}));if(extra)loot.unshift({n:extra});const t={id:S.nid++,e:'🧰',n:extra?'Chest with '+extra:'Treasure chest',s:1,item:true,loot,x,y,hid:!!hid,enter:0};S.tokens.push(t);return t}
+function genSite(site,worldId,pinId){const th=SITESTY[site.th]?site.th:'ruin',[st,cave]=SITESTY[th],lvl=site.lvl||partyLvl(),N=Math.min(10,5+Math.floor(lvl/3)+rint(0,2)),cols=3,SW=24,SH=18;
+ const foes=pickFoes(th,lvl),deco=SITEDECO[th],names=(ROOMN[th]||ROOMN.ruin).slice();const first=names.shift(),last=names.pop();
+ if(th==='camp'){const W=cols*SW+4,H=Math.ceil(N/cols)*SH+4,ter=site.ter||'grass';S.bgk=ter;for(let y=0;y<H;y++)for(let x=0;x<W;x++)S.cells[K(x,y)]={t:'floor',s:groundFor(ter)};const g=S.nid++;for(const k in S.cells)S.cells[k].r=g;S.rooms.push({id:g,n:site.n,x:0,y:0,w:W,h:H,info:site.info||''})}
+ const ids=[];let pass=null;
+ const carve=(x,y,doorOk)=>{const k=K(x,y),ex=S.cells[k];if(ex&&ex.t!=='wall')return;S.cells[k]={t:ex&&doorOk?'door':'floor',s:th==='camp'?'dirt':st,r:pass}};
+ const wallIf=(x,y)=>{const k=K(x,y);if(!S.cells[k])S.cells[k]={t:'wall',s:st,r:pass}};
+ const cen=id=>{const r=S.rooms.find(o=>o.id===id);return[Math.floor(r.x+r.w/2),Math.floor(r.y+r.h/2)]};
+ const link=(A,B)=>{const[a,b]=cen(A),[c,d]=cen(B),line=[];for(let x=Math.min(a,c);x<=Math.max(a,c);x++)line.push([x,b]);for(let y=Math.min(b,d);y<=Math.max(b,d);y++)line.push([c,y]);if(th!=='camp')for(const[x,y]of line)for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)wallIf(x+i,y+j);for(const[x,y]of line)carve(x,y,true)};
+ for(let i=0;i<N;i++){const row=Math.floor(i/cols),col=row%2?cols-1-i%cols:i%cols,w=rint(8,13),h=rint(7,10),ox=2+col*SW+rint(0,SW-w-3),oy=2+row*SH+rint(0,SH-h-3);
+  const d=[];for(let k=0;k<rint(2,4);k++)d.push([rint(2,w-3),rint(2,h-3),pick(deco)]);
+  const nm=i===0?first:i===N-1?last:(names.length?names.splice(Math.floor(Math.random()*names.length),1)[0]:'Chamber');
+  const m=mat({w,h,st,cave:!!cave,d});ids.push(stamp(m,ox,oy,nm,i!==0,true,th==='camp'))}
+ pass=S.nid++;S.rooms.push({id:pass,n:'Passages',x:0,y:0,w:1,h:1,nolabel:true});
+ for(let i=1;i<N;i++)link(ids[i-1],ids[i]);if(N>5)link(ids[1],ids[Math.min(N-2,4)]);
+ const r0=S.rooms.find(o=>o.id===ids[0]);if(r0)r0.info=site.info||site.desc||'';
+ const spot=(id)=>{const r=S.rooms.find(o=>o.id===id);for(let k=0;k<30;k++){const x=r.x+rint(1,r.w-2),y=r.y+rint(1,r.h-2),c=S.cells[K(x,y)];if(c&&c.t==='floor'&&!S.tokens.some(t=>t.x===x&&t.y===y))return[x,y]}const[a,b]=cen(id);return[a,b]};
+ for(let i=1;i<N-1;i++){const n=rint(0,Math.min(3,1+Math.floor(lvl/4)));for(let k=0;k<n;k++){const[x,y]=spot(ids[i]);mkMon(pick(foes.min),x,y,true)}
+  if(Math.random()<.3&&TRAPS.length){const tr=pick(TRAPS),[x,y]=spot(ids[i]);S.tokens.push({id:S.nid++,...trapTok(tr),trap:{...trapTok(tr).trap,armed:true},x,y,hid:false,enter:0})}
+  if(Math.random()<.25){const[x,y]=spot(ids[i]);chestTok(x,y,Math.max(1,lvl-3),null,true)}}
+ const lastId=ids[N-1];{const[x,y]=spot(lastId);const b=mkMon(foes.boss,x,y,true,site.bossN||null);b.jobBoss=site.job||('site:'+pinId);site.bossN=b.n;
+  for(let k=0;k<2;k++){const[a,c]=spot(lastId);mkMon(pick(foes.min),a,c,true)}
+  const[cx2,cy2]=spot(lastId);const ch=chestTok(cx2,cy2,lvl,site.item||null,true);if(site.item)ch.jobItem=site.job}
+ if(site.victim){const vr=ids[Math.max(1,N-2)],[x,y]=spot(vr),m=MONI.commoner;if(m){const v=mkMon(m,x,y,true,site.victim);v.cond=['Restrained'];v.ally=1}}
+ const[gx,gy]=cen(ids[0]);const g=siteGate(gx,gy,worldId,pinId,'Back to the world map');
+ if(th==='camp'){reveal(Object.keys(S.cells),1);S.sky='day'}else{reveal(roomKeys(ids[0]),1);S.sky='night';S.bgk=th==='frost'?'snow':th==='bog'?'swamp':'cave'}
+ S.tv.zoom=1;S.tv.x=Math.round(gx-visCols()/2);S.tv.y=Math.round(gy-visRows()/2);return g}
+var WILDEV={ambush:{n:'Ambush on the road',e:'⚔️'},wolves:{n:'Wolves on the road',e:'🐺'},merchant:{n:'A travelling merchant',e:'🛒'},wagon:{n:'An abandoned wagon',e:'🛞'},giant:{n:'A giant on the road',e:'🗿'},dead:{n:'The dead walk at dusk',e:'💀'}};
+function genWild(site,worldId,pinId){const W=52,H=36,cy=Math.floor(H/2)-1,lvl=site.lvl||partyLvl(),ev=site.ev||'ambush',ter=site.ter||'grass',gr=groundFor(ter),snow=gr==='snow';S.bgk=ter;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)S.cells[K(x,y)]={t:'floor',s:gr};
+ for(let x=0;x<W;x++)for(let j=0;j<3;j++)S.cells[K(x,cy+j+Math.round(Math.sin(x/7)*2))]={t:'floor',s:'dirt'};
+ const g=S.nid++;for(const k in S.cells)S.cells[k].r=g;S.rooms.push({id:g,n:site.n,x:0,y:0,w:W,h:H,info:site.desc||''});S.sky=ev==='dead'?'night':'day';
+ const road=x=>cy+1+Math.round(Math.sin(x/7)*2),free=(x,y)=>{const c=S.cells[K(x,y)];return c&&!c.d&&!S.tokens.some(t=>t.x===x&&t.y===y)};
+ for(let i=0;i<W*H/14;i++){const x=rint(0,W-1),y=rint(0,H-1),c=S.cells[K(x,y)];if(c&&c.s!=='dirt'&&Math.abs(y-road(x))>3)c.d=Math.random()<.8?pick(treesFor(ter)):pick(rocksFor(ter))}
+ wildFeatures(ter,W,H,road);
+ const near=(x0,y0)=>{for(let k=0;k<60;k++){const x=x0+rint(-3,3),y=y0+rint(-3,3);if(free(x,y))return[x,y]}return[x0,y0]};
+ const P=(th)=>pickFoes(th,lvl);
+ if(ev==='ambush'||ev==='wolves'||ev==='giant'||ev==='dead'){const f=ev==='wolves'?P('lair'):ev==='giant'?P('ruin'):ev==='dead'?P('crypt'):P('camp'),n=ev==='giant'?0:rint(2,3+Math.floor(lvl/3));
+  for(let i=0;i<n;i++){const[x,y]=near(30+rint(0,8),road(32)+(i%2?-4:4));mkMon(ev==='wolves'?(MONI.wolf&&lvl<4?MONI.wolf:pick(f.min)):pick(f.min),x,y,false)}
+  if(lvl>=3||ev==='giant'){const[x,y]=near(36,road(36));const b=mkMon(ev==='giant'?(MONI['hill-giant']||f.boss):f.boss,x,y,false);b.jobBoss='site:'+pinId}}
+ if(ev==='merchant'){const[x,y]=near(26,road(26)-2);const fl=WORLD&&WORLD.npcs&&Math.random()<.25?npcById((WORLD.npcs.find(o=>/floo/i.test(o.n))||{}).id):null;
+  if(fl){const c=npcCre(fl),t={id:S.nid++,...c,x,y,hid:false,enter:0,dir:Math.PI/2};delete t.cr;delete t.sub;S.tokens.push(t)}else if(MONI.commoner)mkMon(MONI.commoner,x,y,false,pick(['Old Brannoc','Mira the Peddler','Tobin Quickcoin','Sela of the Road'])+' (merchant)');
+  S.tokens.push({id:S.nid++,e:'🏪',n:fl?'Floo\'s trinkets':'Merchant\'s wagon',s:1,x:x+2,y,hid:false,enter:0,obj:1,shop:{type:fl?'magic':pick(['general','alchemist','weapons','tools','magic']),town:'',b:'Road merchant'}})}
+ if(ev==='wagon'){const[x,y]=near(26,road(26));S.cells[K(x+1,y)].d='🛞';chestTok(x,y,lvl,null,false);if(Math.random()<.5){const f=P('camp');for(let i=0;i<rint(2,3);i++){const[a,b]=near(30,road(30)-5);mkMon(pick(f.min),a,b,true)}}}
+ const g1=siteGate(0,road(0),worldId,pinId,'Back on the road'),g2=siteGate(W-1,road(W-1),worldId,pinId,'Back on the road');
+ reveal(Object.keys(S.cells),1);S.tv.zoom=1;S.tv.x=0;S.tv.y=Math.round(cy-visRows()/2);return g1}
+
+/* jobs */
+var JOBT=[{k:'clear',t:'Clear out the {foe} at {site}',th:['camp','cave','ruin'],pay:[60,140]},
+ {k:'cleanse',t:'Put the dead to rest in {site}',th:['crypt'],pay:[80,160]},
+ {k:'beast',t:'Slay the beast of {site}',th:['lair','bog','frost'],pay:[100,220]},
+ {k:'fetch',t:'Recover the {item} from {site}',th:['cave','crypt','ruin','tower'],pay:[70,150]},
+ {k:'rescue',t:'Rescue {victim} from {site}',th:['camp','cave','ruin'],pay:[90,180]},
+ {k:'bounty',t:'Bounty: bring down {outlaw} at {site}',th:['camp','ruin'],pay:[80,200]},
+ {k:'mage',t:'Stop the rogue mage in {site}',th:['tower'],pay:[120,240]},
+ {k:'deliver',t:'Deliver a sealed letter to {dest}',travel:1,pay:[20,50]},
+ {k:'escort',t:'Escort {victim} safely to {dest}',travel:1,pay:[40,90]}];
+var FOEW={camp:'bandits',cave:'creatures in the dark',ruin:'raiders',crypt:'restless dead',lair:'beast',bog:'things in the mire',frost:'frost beasts',tower:'rogue mage'};
+var FIRSTN=['Ada','Bram','Cora','Dain','Elsa','Finn','Greta','Hal','Ilsa','Jory','Kara','Lem','Mara','Ned','Orla','Pell','Rosa','Sven','Tilda','Ulric','Vera','Wynn'];
+function jobById(id){return(S.jobs||[]).find(j=>j.id===id)}
+function pinOf(name){return S.tokens.find(t=>t.place===name)}
+function nearPins(pin,n){return S.tokens.filter(t=>t.place&&t!==pin&&t.pk!=='region').map(t=>[t,Math.hypot(t.x-pin.x,t.y-pin.y)]).sort((a,b)=>a[1]-b[1]).slice(0,n).map(a=>a[0])}
+function makeJob(p){const pin=pinOf(p.n);if(!pin)return null;const T=pick(JOBT),lvl=partyLvl(),near=nearPins(pin,6);if(!near.length)return null;
+ const ppl=WORLD&&WORLD.npcs?townNPCs(p).filter(o=>o.g==='People'):[];
+ const j={id:'j'+Date.now().toString(36)+Math.floor(Math.random()*1e5).toString(36),k:T.k,town:p.n,lvl,st:'open',
+  giver:ppl.length&&Math.random()<.5?pick(ppl).n:pick(['the innkeeper','the town reeve','a worried farmer','the guard captain','a nervous merchant','the local priest','a grieving widow','a retired adventurer','the blacksmith']),
+  gp:Math.round(rint(T.pay[0],T.pay[1])*Math.max(1,lvl/2)/5)*5};
+ const victim=pick(FIRSTN)+' '+pick(['the merchant\'s son','the miller\'s daughter','the healer','the cartographer','the young squire','the scholar']),
+  outlaw=pick(FIRSTN)+' '+pick(['the Red','Blackhand','the Butcher','Two-Knives','the Fox','Ironjaw']),item=pick(['family heirloom sword','stolen ledger','silver amulet','ancient tablet','holy relic','wizard\'s journal','lost shipment of steel','jeweled crown']);
+ if(T.travel){const d=pick(near);j.dest=d.place;j.n=T.t.replace('{dest}',d.place).replace('{victim}',victim);j.victim=T.k==='escort'?victim:null;
+  j.desc=T.k==='deliver'?`${cap(j.giver)} needs a sealed letter carried to ${d.place}. Do not open it.`:`${victim} must reach ${d.place} alive. The roads are not safe.`}
+ else{const th=pick(T.th),sn=siteName(th),d=pick(near),f=.3+Math.random()*.4;let x=Math.round(pin.x+(d.x-pin.x)*f+rint(-2,2)),y=Math.round(pin.y+(d.y-pin.y)*f+rint(-2,2));
+  for(let k=0;k<10&&S.tokens.some(t=>t.link&&Math.abs(t.x-x)<2&&Math.abs(t.y-y)<2);k++){x+=rint(-2,2);y+=rint(-2,2)}
+  j.th=th;j.site=sn;j.x=x;j.y=y;j.near=d.place;j.item=T.k==='fetch'?item:null;j.victim=T.k==='rescue'?victim:null;j.bossN=T.k==='bounty'?outlaw:null;
+  j.n=T.t.replace('{foe}',FOEW[th]).replace('{site}',sn).replace('{item}',item).replace('{victim}',victim).replace('{outlaw}',outlaw);
+  j.desc=`${cap(j.giver)} says: "${T.k==='clear'?`${cap(FOEW[th])} have taken over ${sn}, on the way to ${d.place}. Drive them out.`:T.k==='cleanse'?`Something stirs in ${sn}. The dead will not stay buried.`:T.k==='beast'?`A beast has made ${sn} its home and takes our animals. Kill it.`:T.k==='fetch'?`My ${item} was taken to ${sn}. Bring it back to me.`:T.k==='rescue'?`${victim} was dragged off to ${sn}. Please, bring them home.`:T.k==='bounty'?`${outlaw} hides out at ${sn}. Wanted, dead or alive.`:`A mage has gone mad in ${sn}. Strange lights every night. End it.`}"`}
+ (S.jobs=S.jobs||[]).push(j);return j}
+function jobBoardHTML(p){if(!S.world)return'';S.jobsMade=S.jobsMade||{};if(!S.jobsMade[p.n]&&p.k!=='site'){S.jobsMade[p.n]=1;const n=p.pop>5000?3:p.pop>800?2:1;for(let i=0;i<n;i++)makeJob(p);setTimeout(changed,0)}
+ const js=(S.jobs||[]).filter(j=>j.town===p.n&&j.st!=='paid');
+ return`<h4>Job board</h4>${js.map(jobCardHTML).join('')||'<p class="mut">No jobs posted right now.</p>'}<div class="row2"><button data-c="jnew">Post another job</button></div>`}
+function jobCardHTML(j){const st={open:'',active:'Accepted',done:'Done — collect the reward',paid:'Paid'}[j.st];
+ return`<div class="jcard"><b>📜 ${esc(j.n)}</b>${st?` <small>· ${esc(st)}</small>`:''}<p>${esc(j.desc)}</p><p class="mut">From ${esc(j.giver)} in ${esc(j.town)} · reward ${j.gp} gp${j.near?' · near '+esc(j.near):''}</p><div class="row2">${j.st==='open'?`<button class="pri" data-jb="acc:${j.id}">Accept</button><button data-jb="del:${j.id}">Turn it down</button>`:''}${j.st==='active'||j.st==='done'?`<button${j.st==='done'?' class="pri"':''} data-jb="pay:${j.id}">Pay the party ${j.gp} gp</button>`:''}${j.st==='active'?`<button data-jb="done:${j.id}">Mark done</button><button data-jb="drop:${j.id}">Abandon</button>`:''}${j.pin&&S.world?`<button data-jb="show:${j.id}">Show on map</button>`:''}</div></div>`}
+function jobAccept(j){j.st='active';if(!j.dest&&S.world&&!S.tokens.some(t=>t.site&&t.site.job===j.id)){const t={id:S.nid++,e:SITEE[j.th]||'❗',n:j.site,s:1,x:j.x,y:j.y,hid:false,enter:0,link:{k:'town',to:null,map:null},site:{ter:terrainAt(j.x,j.y),th:j.th,n:j.site,lvl:j.lvl,job:j.id,item:j.item,victim:j.victim,bossN:j.bossN,desc:j.desc,info:j.n+'\n'+j.desc},pk:'job'};S.tokens.push(t);j.pin=t.id}
+ toast(j.dest?`Job accepted. Head to ${j.dest}.`:`Job accepted. ${j.site} is marked on the world map.`)}
+function jobAct(a,id){const j=jobById(id);if(!j)return;undoPush();
+ if(a==='acc')jobAccept(j);
+ if(a==='del'){S.jobs=S.jobs.filter(x=>x!==j)}
+ if(a==='drop'){j.st='open';const t=S.tokens.find(o=>o.id===j.pin);if(t&&!t.link.map)S.tokens=S.tokens.filter(o=>o!==t);delete j.pin;toast('Job abandoned. It is back on the board.')}
+ if(a==='done'){jobDone(j)}
+ if(a==='pay'){const hs=S.heroes||[];if(hs.length){const each=Math.floor(j.gp*100/hs.length);for(const h of hs)h.cp=(h.cp||0)+each;toast(`Each hero gets ${fmtCoins(each)}.`)}j.st='paid';const t=S.tokens.find(o=>o.id===j.pin);if(t)t.done=1}
+ if(a==='show'){const t=S.tokens.find(o=>o.id===j.pin);if(t){const r=dm.getBoundingClientRect();cam.z=Math.max(cam.z,8);cam.x=t.x-r.width/2/cam.z;cam.y=t.y-r.height/2/cam.z;sel=t.id;renderSel()}}
+ cardKey='';changed();renderCard();renderJobsUI()}
+function jobDone(j){if(j.st!=='active')return;j.st='done';const t=S.tokens.find(o=>o.id===j.pin);if(t)t.done=1;
+ toast(`Job done: ${j.n}. Return to ${j.town} for ${j.gp} gp.`);S.handout={n:'✅ '+j.n,x:`Job complete! Return to ${j.giver} in ${j.town} for your reward of ${j.gp} gp.`,t:Date.now()};setTimeout(renderJobsUI,0)}
+function jobCheck(){for(const j of S.jobs||[]){if(j.st!=='active')continue;
+ if(j.dest){if(!S.world&&mapName(ensureMaps().c)===j.dest)jobDone(j);continue}
+ const b=S.tokens.find(t=>t.jobBoss===j.id),it=S.tokens.find(t=>t.jobItem===j.id);if((b&&b.dead)||(it&&(it.looted||(it.loot||[]).some(l=>l.to))))jobDone(j)}}
+function renderJobsUI(){const el=$('#jobbox');if(!el)return;const r=$('#encrate');if(r)r.value=String(S.encRate??.4);const js=(S.jobs||[]).filter(j=>j.st!=='open');
+ el.innerHTML=js.length?js.slice().reverse().map(jobCardHTML).join(''):'<p class="mut">No jobs yet. Open a town on the world map and check its job board.</p>'}
+function jobBtn(c,b,t){if(c==='jnew'){const p=worldPlace(t.place);if(p){undoPush();makeJob(p);cardKey='';changed();renderCard()}return true}
+ if(c==='sdel'){undoPush();S.tokens=S.tokens.filter(o=>o!==t);sel=null;card.hidden=true;changed();renderSel();return true}return false}
+function siteCardHTML(t){const s=t.site,j=s.job?jobById(s.job):null,lab={cave:'Cave',crypt:'Crypt',camp:'Camp',tower:'Tower',lair:'Lair',bog:'Bog',ruin:'Ruins',frost:'Ice cave',wild:'Road encounter'}[s.th]||'Place';
+ return`<div class="ch"><div><b>${esc(t.e)} ${esc(s.n)}</b><small>${esc(lab)} · for level ${s.lvl||partyLvl()}</small></div><button data-c="close" aria-label="Close">×</button></div>
+ <div class="row2"><button data-c="tgo" class="pri">${t.link.map?'Take the party into '+esc(s.n):'Build it and go in'}</button><button data-c="tbuild">${t.link.map?'Rebuild the map':'Build the map only'}</button></div>
+ ${j?jobCardHTML(j):s.desc?`<p class="tnote">${nl(s.desc)}</p>`:''}<div class="row2"><button data-c="sdel" class="danger">Remove this marker</button></div>`}
+function siteTV(pin){const s=pin.site,j=s.job?jobById(s.job):null,hero=S.tokens.find(o=>o.h&&!o.dead&&!o.exit&&(!IS_PLAY||IS_TABLE||!myHero||o.h===myHero)),btn=[];
+ if(hero)btn.push({t:'Travel here',fn:()=>sendUp('pgo',{tid:hero.id,x:pin.x+.5,y:pin.y+1.5})});btn.push({t:'Close'});
+ tvAsk(`${esc(pin.e)} ${esc(s.n)}`,j?esc(j.n)+'<br>'+esc(j.desc):s.desc?esc(s.desc):'',btn)}
+/* road events */
+function roadEvent(t,n){if(!S.world)return;const rate=S.encRate??.4;const esc0=(S.jobs||[]).some(j=>j.st==='active'&&j.k==='escort');
+ if(!esc0&&Math.random()>rate*Math.min(1,n/12))return;const lvl=partyLvl(),x=t.x,y=t.y;
+ const ev=esc0&&Math.random()<.7?'ambush':pick(['ambush','ambush','wolves','merchant','merchant','wagon','giant','dead','find','find','traveler','shrine']);
+ const mkPin=(site,pk,dx=1,dy=1)=>{site.ter=terrainAt(x+dx,y+dy);const p={id:S.nid++,e:site.th==='wild'?(WILDEV[site.ev]||{}).e||'⚔️':SITEE[site.th]||'◆',n:site.n,s:1,x:x+dx,y:y+dy,hid:false,enter:0,link:{k:'town',to:null,map:null},site,pk};S.tokens.push(p);changed();return p};
+ const go=p=>{if(!MON.length)return toast('Monsters are still loading.');enterTown(p)};
+ if(WILDEV[ev]){const w=WILDEV[ev],desc={ambush:'Figures step out of the trees ahead, weapons drawn.',wolves:'Howls close in from both sides of the road.',merchant:'A merchant waves from a creaking wagon, wares on display.',wagon:'A wagon lies on its side, its horses gone. Its cargo is still there.',giant:'Something huge blocks the road ahead.',dead:'As the light fades, shapes claw their way out of the roadside graves.'}[ev];
+  tvAsk(`${w.e} ${esc(w.n)}`,esc(desc),[{t:'Play it out',fn:()=>go(mkPin({th:'wild',ev,n:w.n,lvl,desc},'event'))},{t:'Mark it and keep going',fn:()=>{mkPin({th:'wild',ev,n:w.n,lvl,desc},'event');toast('Marked on the map')}},{t:'Skip it'}]);return}
+ if(ev==='find'){const th=pick(['cave','crypt','ruin','lair','tower','camp','bog']),n2=siteName(th);
+  tvAsk(`${SITEE[th]} You discover ${esc(n2)}`,esc('Off the road, the party spots '+n2+'. Nobody has marked it on any map.'),[{t:'Explore it now',fn:()=>go(mkPin({th,n:n2,lvl,desc:'Discovered on the road.'},'disc',rint(2,4),rint(-3,3)))},{t:'Mark it on the map',fn:()=>{mkPin({th,n:n2,lvl,desc:'Discovered on the road.'},'disc',rint(2,4),rint(-3,3));toast(n2+' is on the map now')}},{t:'Ignore it'}]);return}
+ if(ev==='traveler'){const pn=nearPins({x,y},1)[0],p=pn&&worldPlace(pn.place);const j=p&&makeJob(p);if(!j)return;
+  tvAsk('🧍 A traveler asks for help',esc(`A traveler from ${j.town} stops you: ${j.desc}`)+`<br><b>Reward: ${j.gp} gp</b>`,[{t:'Accept the job',fn:()=>{jobAccept(j);changed();renderJobsUI()}},{t:'Not now',fn:()=>{changed();toast(`The job is on ${j.town}'s board if you change your mind`)}}]);return}
+ if(ev==='shrine'){const g=WORLD&&WORLD.gods?pick(String(WORLD.gods).split('\n').filter(l=>l.includes('|'))):'';const gn=g?g.split('|')[0].trim():'a forgotten god';
+  tvAsk('⛩️ A roadside shrine',esc(`A small shrine to ${gn}. Each hero who stops to pray gains inspiration until the next long rest.`),[{t:'Close'}]);S.handout={n:'⛩️ A roadside shrine',x:`A small shrine to ${gn} stands by the road. Those who pray feel inspired.`,t:Date.now()};changed()}}
+
+/* ---------- saves ---------- */
+function renderSaves(){const el=$('#savelist');if(!el)return;const a=savesGet();el.innerHTML=a.map(v=>`<li data-sv="${esc(v.id)}" class="${v.id===CAMPID?'cur':''}"><span class="mn">${esc(v.n)}</span>${v.id===CAMPID?'<small>playing now</small>':''}<span class="mb">${v.id===CAMPID?'':`<button data-sa="open">Switch to it</button>${v.id?'<button data-sa="del" class="danger">Delete</button>':''}`}</span></li>`).join('')}
+function saveSwitch(id){try{localStorage.setItem(campKey('dmtable-maps')+'-cur',ensureMaps().c);localStorage.setItem(campKey('dmtable-map-')+ensureMaps().c,JSON.stringify(S));localStorage.setItem(LSK,JSON.stringify(S))}catch(e){}try{id?localStorage.setItem('tm-save',id):localStorage.removeItem('tm-save')}catch(e){}location.reload()}
+
+/* ---------- look of the land ---------- */
+var TERW=[[/ice|frost|snow|sleet|glacier|winter|frozen/i,'snow'],[/volcan|ember|scorch|cinder|burning|fire|redrock|lava|ash\b/i,'volcano'],[/sand|desert|dust|dune|nerium|barren|waste/i,'desert'],[/bog|swamp|marsh|fen|shrieker|mire/i,'swamp'],[/mountain|peak|crag|highland|stone|rock|cliff|hills?\b/i,'mountain'],[/coast|port|lake|river|bay|sea|lakeland|riverland|shore|falls|bridge/i,'coast'],[/forest|wood|grove|glade|treant|vale/i,'forest']];
+function terOfName(n){for(const[rx,k]of TERW)if(rx.test(n))return k;return null}
+function terrainAt(x,y){if(!WORLD||!WORLD.places)return'grass';const sc=(WORLD.px||2400)/480;let best=null;
+ for(const p of WORLD.places){const k=terOfName(p.n);if(!k)continue;const d=Math.hypot(p.x/sc-x,p.y/sc-y),r=p.k==='region'?28:14;if(d<r&&(!best||d/r<best[1]))best=[k,d/r]}return best?best[0]:'grass'}
+function terrainNear(n){const p=worldPlace(n);if(!p)return'grass';const own=terOfName(p.n);if(own)return own;const sc=(WORLD.px||2400)/480;return terrainAt(p.x/sc,p.y/sc)}
+function effTer(t){const se=S.season;if(se==='winter'&&['grass','forest','mountain','swamp','coast'].includes(t))return'snow';if(se==='autumn'&&(t==='grass'||t==='forest'))return t==='forest'?'autumnf':'autumn';return t}
+function groundFor(t){t=effTer(t);return{snow:'snow',desert:'sand',mountain:'dirt',volcano:'dirt',swamp:'dirt',autumn:'grass',autumnf:'grass'}[t]||'grass'}
+function treesFor(t){t=effTer(t);return{snow:['🌲','🌲','❄️'],desert:['🌵','🌵','🪨'],mountain:['🌲','🪨','⛰️'],volcano:['🪨','🔥','🪨'],swamp:['🌿','🌳','🍄'],coast:['🌴','🌳','🌾'],forest:['🌲','🌳','🌲','🍄'],autumn:['🍂','🌳','🍁'],autumnf:['🍁','🍂','🌳']}[t]||(S.season==='spring'?['🌳','🌷','🌸']:['🌲','🌳','🌳'])}
+function rocksFor(t){t=effTer(t);return{snow:['🧊','🪨'],desert:['🪨','🦴'],volcano:['🌋','🔥'],swamp:['💧','🌿'],coast:['🐚','🪨']}[t]||['🪨']}
+function wildFeatures(ter,W,H,road){const t=effTer(ter);
+ if(t==='coast'||ter==='coast'){for(let x=0;x<W;x++){const top=H-6+Math.round(Math.sin(x/5)*1.5);for(let y=top;y<H;y++)S.cells[K(x,y)]={t:'floor',s:'water',r:S.cells[K(x,y)].r}}}
+ if(t==='swamp'){for(let i=0;i<12;i++){const x=rint(2,W-4),y=rint(2,H-4);if(Math.abs(y-road(x))<4)continue;for(let j=0;j<rint(3,8);j++){const k=K(x+rint(-2,2),y+rint(-1,1));if(S.cells[k])S.cells[k].s='water'}}}
+ if(t==='volcano'){for(let i=0;i<8;i++){const x=rint(2,W-4),y=rint(2,H-4);if(Math.abs(y-road(x))<4)continue;for(let j=0;j<rint(2,5);j++){const c=S.cells[K(x+rint(-1,1),y+rint(-1,1))];if(c){c.s='dirt';c.d='🔥'}}}}
+ if(t==='mountain'){for(let i=0;i<W*H/40;i++){const x=rint(0,W-1),y=rint(0,H-1);if(Math.abs(y-road(x))<4)continue;const c=S.cells[K(x,y)];if(c)S.cells[K(x,y)]={t:'wall',s:'cave',r:c.r}}}}
+function regroundArea(){if(S.world)return;const t=S.bgk||'grass',g=groundFor(t),out=new Set(['grass','snow','sand']);for(const k in S.cells){const c=S.cells[k];if(c.t==='floor'&&out.has(c.s))c.s=g}}
+var BGT={};
+function areaBG(st){if(st.world)return null;let k=st.bgk;if(!k)return null;k=effTer(k);if(k==='grass'&&!st.season)return null;if(BGT[k])return BGT[k];
+ const P={snow:['#d9e2ea','#b9c6d2','#f4f8fb'],desert:['#c8a96e','#a88a52','#dcc28c'],mountain:['#5c5750','#433f3a','#77716a'],volcano:['#2a1815','#120a08','#7a2a12'],swamp:['#2f3a24','#1e2717','#46502f'],coast:['#2f6d8f','#24546e','#4b8db0'],forest:['#1c2e18','#122010','#2c4524'],cave:['#1b1714','#0f0c0a','#2e2722'],autumn:['#5a4a26','#3f3319','#7a5a28'],autumnf:['#4a3a1e','#2f2512','#8a4f20'],grass:['#3a5a2a','#2a4220','#557340']}[k];if(!P)return null;
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.fillStyle=P[0];g.fillRect(0,0,256,256);let sd=k.length*977;const R=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+ for(let i=0;i<1400;i++){g.globalAlpha=.08+R()*.25;g.fillStyle=R()<.5?P[1]:P[2];const r=1+R()*7;g.beginPath();g.arc(R()*256,R()*256,r,0,7);g.fill()}
+ if(k==='coast'){g.globalAlpha=.35;g.strokeStyle='#cfe8f5';for(let i=0;i<40;i++){const x=R()*256,y=R()*256;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+6,y-4,x+12,y);g.stroke()}}
+ if(k==='volcano'){g.globalAlpha=.6;g.strokeStyle='#e0561e';g.lineWidth=1.5;for(let i=0;i<14;i++){let x=R()*256,y=R()*256;g.beginPath();g.moveTo(x,y);for(let j=0;j<4;j++){x+=(R()-.5)*30;y+=(R()-.5)*30;g.lineTo(x,y)}g.stroke()}}
+ if(k==='snow'){g.globalAlpha=.7;g.fillStyle='#fff';for(let i=0;i<200;i++){g.fillRect(R()*256,R()*256,1.5,1.5)}}
+ g.globalAlpha=1;return BGT[k]=c}
 /* ---------- boot ---------- */
 function starter(){
  S=blank();

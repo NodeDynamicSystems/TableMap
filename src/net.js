@@ -140,6 +140,7 @@
       '#lobby #lcode{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:24px}' +
       '#lobby button{min-height:54px;border-radius:12px;border:1px solid #4a4252;background:#27222d;color:#fff;font:700 18px inherit;font-family:inherit;cursor:pointer}' +
       '#lobby button.pri{background:#3fd0b6;color:#0b1d1a;border-color:transparent}' +
+      '#lobby select{width:100%;min-height:44px;border-radius:10px;font:inherit;font-size:17px;background:#141118;color:#fff;border:1px solid #4a4252}#lobby label{display:block;margin-top:8px}' +
       '#lobby .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}' +
       '#lobby small{color:#b9afc4}#lobby .err{color:#ff8a7a;min-height:1.2em;text-align:center}' +
       '#lobby .link{background:none;border:0;color:#b9afc4;text-decoration:underline;min-height:40px;font-weight:600}' +
@@ -147,7 +148,9 @@
     var ui = el('<div id="lobby" role="dialog" aria-label="Start or join a game"><div class="lb">' +
       '<h1>Table Map</h1><p class="sub">One dungeon master. Everyone else joins with a code.</p>' +
       '<div class="card"><label>Your name<input id="lname" autocomplete="nickname" maxlength="30" placeholder="Vincent"></label></div>' +
-      '<div class="card"><button class="pri" id="lhost">Host a game (I\'m the DM)</button><small>You run the map and get an invite code to share.</small></div>' +
+      '<div class="card"><button class="pri" id="lhost">Host a game (I\'m the DM)</button><small>You run the map and get an invite code to share.</small>' +
+      '<label>Save<select id="lsave"></select></label><label>New save name (optional)<input id="lsnew" maxlength="40" placeholder="Friday group"></label>' +
+      '<label>Private world PIN (optional)<input id="lwpin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="4 digits"></label><small>Each save keeps its own maps, heroes and world.</small></div>' +
       '<div class="card"><label>Invite code<input id="lcode" maxlength="8" inputmode="text" autocapitalize="characters" autocomplete="off" placeholder="ABC123"></label>' +
       '<div class="row"><button class="pri" id="ljoin">Join as a player</button><button id="ltable">Join as the table screen</button></div>' +
       '<small>Table screen: a shared iPad or TV on the table where anyone can move any hero. Got an 8-letter co-DM code? Type it here and tap Join as a player.</small></div>' +
@@ -158,11 +161,22 @@
     var $ = function (s) { return ui.querySelector(s); };
     try { $('#lname').value = localStorage.getItem('tm-name') || ''; } catch (e) {}
     var busy = false;
+    var saves = []; try { saves = JSON.parse(localStorage.getItem('tm-saves') || '[]'); } catch (e) {}
+    if (!saves.some(function (v) { return v.id === ''; })) saves.unshift({ id: '', n: 'Main save' });
+    var curSave = ''; try { curSave = localStorage.getItem('tm-save') || ''; } catch (e) {}
+    $('#lsave').innerHTML = saves.map(function (v) { return '<option value="' + v.id + '"' + (v.id === curSave ? ' selected' : '') + '>' + String(v.n).replace(/[<>&"]/g, '') + '</option>'; }).join('');
+    function pickSave() {
+      var id = $('#lsave').value, nn = $('#lsnew').value.trim().slice(0, 40);
+      if (nn) { id = 's' + Date.now().toString(36); saves.push({ id: id, n: nn }); try { localStorage.setItem('tm-saves', JSON.stringify(saves)); } catch (e) {} }
+      try { if (id) localStorage.setItem('tm-save', id); else localStorage.removeItem('tm-save'); } catch (e) {}
+      var pin = $('#lwpin').value.trim();
+      if (/^\d{4}$/.test(pin)) try { localStorage.setItem(id ? 'tm-wpin@' + id : 'tm-wpin', pin); } catch (e) {}
+    }
     function err(m) { $('#lerr').textContent = m || ''; }
     function name() { var n = $('#lname').value.trim().slice(0, 30); try { localStorage.setItem('tm-name', n); } catch (e) {} return n; }
     function lock(on, msg) { busy = on; ui.querySelectorAll('button').forEach(function (b) { b.disabled = on; }); err(msg || ''); }
     $('#lhost').addEventListener('click', async function () {
-      if (busy) return; var n = name(); lock(true, 'Making your game…');
+      if (busy) return; var n = name(); pickSave(); lock(true, 'Making your game…');
       try {
         var b = await boot();
         for (var i = 0; i < 6; i++) {
@@ -203,7 +217,7 @@
     $('#ljoin').addEventListener('click', function () { join(false); });
     $('#ltable').addEventListener('click', function () { join(true); });
     $('#lcode').addEventListener('input', function (e) { e.target.value = cleanCode(e.target.value); });
-    $('#loff').addEventListener('click', function () { setGame({ role: 'dm', offline: true }); reloadTo(''); });
+    $('#loff').addEventListener('click', function () { pickSave(); setGame({ role: 'dm', offline: true }); reloadTo(''); });
   }
 
   /* ---------- in-game bar: invite code, players, leave ---------- */
