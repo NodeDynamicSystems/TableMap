@@ -73,6 +73,14 @@ jobs:
       - name: Check the key with Apple
         run: node scripts/check-asc-key.mjs
 
+      - name: Download iOS libraries (retries on network blips)
+        run: |
+          for i in 1 2 3 4; do
+            xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App && exit 0
+            echo "Retrying in 20 s ($i)"; sleep 20
+          done
+          exit 1
+
       - name: Archive (unsigned; signing happens at export)
         run: |
           set -o pipefail
