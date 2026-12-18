@@ -966,7 +966,7 @@ function flood(sx,sy){
  out.add(k0);
  if(c0.t==='wall'||c0.t==='grate'||(c0.t==='door'&&!c0.open))return out;
  const q=[[sx,sy]],vis=new Set([k0]);
- while(q.length&&out.size<6000){
+ while(q.length&&out.size<(S.ow?300:6000)){
   const[x,y]=q.shift();
   for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){
    if(!i&&!j)continue;const k=K(x+i,y+j),c=S.cells[k];if(!c)continue;
@@ -1044,7 +1044,7 @@ function post(m){m.id=Math.random().toString(36).slice(2);seen.add(m.id);try{bc&
 let saveT=0,uiQ=false;
 function changed(){
  try{for(const h of S.heroes||[])normPurse(h)}catch(e){}
- try{if(!IS_PLAY&&!IS_TV){jobCheck();owSyncDoors()}}catch(e){}
+ try{if(!IS_PLAY&&!IS_TV){jobCheck();owSyncDoors();owSeeParty()}}catch(e){}
  if(IS_CODM)coQueue();
  if(bgLive&&S===bgLive.S)liveDirty=true;else editDirty=true;
  if(!saveT)saveT=setTimeout(()=>{saveT=0;if(editDirty){editDirty=false;try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){if(!window.__fullWarn){window.__fullWarn=1;toast('Browser storage is full, so changes may not be saved. Remove a map picture or an old map.')}}if(!bgLive){if(!hold)pushTV();liveSync()}}if(liveDirty){liveDirty=false;if(bgLive)saveMapState(bgLive.id,bgLive.S);pushTV()}},120);
@@ -1068,7 +1068,7 @@ function onMsg(m){
   else if(m.type==='tvsize'&&Math.abs(S.tv.aspect-m.a)>.01){S.tv.aspect=m.a;prevAspect();changed()}
   else if(m.type==='pturn'){const ct=curTurn();if(ct&&ct.h===+m.hid&&S.init&&S.init.on)nextTurn(1)}
   else if(m.type==='pdoor'){if(typeof m.k==='string'&&S.cells[m.k])playerDoor(m.k,+m.hid,String(m.act))}
-  else if(m.type==='pitem'){if(m.act==='buy'||m.act==='sell')shopMsg(m);else if(typeof m.k==='string')playerDeco(m.k,+m.hid);else playerItem(+m.tid,+m.hid,String(m.act))}})
+  else if(m.type==='pitem'){if(m.act==='use')useItem(+m.hid,+m.i);else if(m.act==='buy'||m.act==='sell')shopMsg(m);else if(typeof m.k==='string')playerDeco(m.k,+m.hid);else playerItem(+m.tid,+m.hid,String(m.act))}})
 }
 if(bc)bc.onmessage=e=>onMsg(e.data);
 addEventListener('storage',e=>{
@@ -1093,7 +1093,7 @@ function showHit(d){const h=heroOf(d.h);if(!h)return;
  ${d.hp===0?'<p class="down">Down! Start death saving throws.</p>':''}`;
  clearTimeout(hitT);hitT=setTimeout(()=>{hitEl.hidden=true},IS_TV?10000:7000)}
 function runFx(f,d){
- const t=now();
+ const t=now();if(f==='use'&&d){banner(d.h);if(d.snd)playSnd(d.snd)}
  if(f==='shake')shakeUntil=t+700;
  if(f==='flash')flashStart=t;
  if(f==='trap'&&d){if(d.k==='cage'||d.k==='net')cageFx.set(d.v,t);shakeUntil=t+400;const v=S.tokens.find(o=>o.id===d.v);if(v){if(d.k==='rune')for(let i=0;i<40;i++){const a=Math.random()*6.28,sp=1+Math.random()*3,l=.4+Math.random()*.4;parts.push({x:v.x+v.s/2,y:v.y+v.s/2,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,l,ml:l,r:.1+Math.random()*.15,pal:BR.fire.pal})}else dust(v.x+v.s/2,v.y+v.s/2,20)}banner(`<b>${esc(d.msg||'')}</b><small>${esc(d.res||'')}</small>`)}
@@ -1374,7 +1374,7 @@ function sheetHTML(h,editable){const can=editable!=='view',pb=profOf(h),ini=md(h
  ${(h.feat||[]).length?`<details class="skd"><summary>Features and traits</summary><p class="mut">${h.feat.map(esc).join(' · ')}</p></details>`:''}
  ${can?`<div class="row2"><button data-hc="srest">Short rest${h.hdie?` (${h.hdie.l}d${h.hdie.d} hit dice left)`:''}</button><button data-hc="lrest">Long rest</button></div>`:''}
  <div class="purse">💰 <b>${esc(fmtCoins(h.cp))}</b>${editable===true?' <input class="cpin" type="number" inputmode="decimal" min="0" placeholder="gp" aria-label="Gold pieces"><button data-hc="cpadd">Give gold</button><button data-hc="cpsub">Take gold</button>':''}</div>
- <h4>Inventory</h4>${(h.inv||[]).length?h.inv.map((it,i)=>`<div class="li"><span>${esc(it.n)}</span>${editable===true?`<button data-hc="idel" data-i="${i}" aria-label="Remove ${esc(it.n)}">×</button>`:editable==='player'&&(S.heroes||[]).length>1?`<select data-hg="${i}" aria-label="Give ${esc(it.n)} to"><option value="">Give to…</option>${(S.heroes||[]).filter(o=>o.id!==h.id).map(o=>`<option value="${o.id}">${esc(o.n)}</option>`).join('')}</select>`:''}</div>`).join(''):'<p class="mut">Empty.</p>'}
+ <h4>Inventory</h4>${(h.inv||[]).length?h.inv.map((it,i)=>`<div class="li"><span>${esc(it.n)}${it.off?' <small>(stowed)</small>':''}</span>${editable!=='view'?`<button data-hu="${h.id}:${i}">${esc(useLabel(it,h))}</button>`:''}${editable===true?`<button data-hc="idel" data-i="${i}" aria-label="Remove ${esc(it.n)}">×</button>`:editable==='player'&&(S.heroes||[]).length>1?`<select data-hg="${i}" aria-label="Give ${esc(it.n)} to"><option value="">Give to…</option>${(S.heroes||[]).filter(o=>o.id!==h.id).map(o=>`<option value="${o.id}">${esc(o.n)}</option>`).join('')}</select>`:''}</div>`).join(''):'<p class="mut">Empty.</p>'}
  ${editable===true?`<div class="row2"><input class="invin" placeholder="Add an item" aria-label="Add an item"><button data-hc="iadd">Add</button></div>`:editable==='player'?'<p class="mut">Only the DM can add items. Pick up loot on the map or ask your DM.</p>':''}`;
 }
 function renderHeroes(force){
@@ -1929,7 +1929,7 @@ function draw0(cv,mode,vp){
  if(S.world)drawWorld(c,SX,SY,z);if(S.ow)drawOW(c,SX,SY,z,W,H,ox,oy);const bgI=S.world||S.ow?null:(areaBG(S))||(S.sky&&BGO?BGO:BG);if(bgI){const PM=bgI===BG?PAT:bgI===BGO?PATO:(bgI.__pm||(bgI.__pm=new WeakMap()));let pt=PM.get(c);if(!pt){pt=c.createPattern(bgI,'repeat');PM.set(c,pt)}try{pt.setTransform(new DOMMatrix([z/64,0,0,z/64,-ox*z,-oy*z]))}catch(e){}c.fillStyle=pt;c.fillRect(-60,-60,W+120,H+120)}
  const x0=ox-1,y0=oy-1,x1=ox+W/z+1,y1=oy+H/z+1,lights=[],INDK=S.sky==='day'?'rgba(0,0,0,.3)':S.sky==='dusk'?'rgba(0,0,0,.18)':'';TREES.length=0;if(S.ow)owView(x0,y0,x1,y1,z);
  for(const k in S.cells){const[x,y]=P(k);if(x<x0-4||x>x1+4||y<y0-4||y>y1+4)continue;if(pl&&!S.fog[k])continue;const o=S.cells[k];if(o.d&&LIGHTS[o.d])lights.push([x+.5,y+.5,LIGHTS[o.d]]);if(x<x0||x>x1||y<y0||y>y1)continue;cell(c,o,x,y,SX(x),SY(y),z);if(INDK&&o.t!=='wall'&&!OUTS.has(o.s)){c.fillStyle=INDK;c.fillRect(SX(x),SY(y),z+.6,z+.6)}}
- for(const t of S.tokens)if(t.e==='🔥'&&!t.dead&&!(pl&&(t.hid||!S.fog[K(t.x,t.y)])))lights.push([t.x+t.s/2,t.y+t.s/2,1.3*t.s]);
+ for(const t of S.tokens)if((t.e==='🔥'||t.lit)&&!t.dead&&!(pl&&(t.hid||!S.fog[K(t.x,t.y)])))lights.push([t.x+t.s/2,t.y+t.s/2,1.3*t.s]);
  drawTrees(c,T);zoneLights(lights,pl);skyTint(c,W,H,pl);
  if(lights.length){c.globalCompositeOperation='lighter';for(const[lx,ly,st]of lights){const f=.8+.2*Math.sin(T/110+lx*7.3)*Math.sin(T/170+ly*3.1),R=z*3.4*st*(.95+.05*f),cx=SX(lx),cy=SY(ly),g=c.createRadialGradient(cx,cy,0,cx,cy,R);g.addColorStop(0,`rgba(255,180,90,${.34*f})`);g.addColorStop(.45,`rgba(255,130,50,${.13*f})`);g.addColorStop(1,'rgba(255,120,40,0)');c.fillStyle=g;c.fillRect(cx-R,cy-R,2*R,2*R)}c.globalCompositeOperation='source-over'}
  drawZonesUnder(c,SX,SY,z,T,pl);
@@ -1979,7 +1979,7 @@ function draw0(cv,mode,vp){
    else{const dir=sx+r<W/2?-1:1;sx+=dir*e*W*.8;sy+=Math.sin(p*25)*z*.08;al*=p>.85?(1-p)/.15:1}
   }
   if(t.trav||t.arr){const o=travAnim(t,T,z);sx+=o.dx;sy+=o.dy;sc*=o.sc;al*=o.al;rot+=o.rot}
-  const dk=dragonKind(t);
+  if(t.regal&&!t.dead&&!t.exit)drawCape(c,sx,sy,z,t,al);const dk=dragonKind(t);
   if(t.dead){const R=t.s*z/2,cx=sx+R,cy=sy+R;
    const pic=tokPic(t),ar0=pic?null:arOf(t);if(dk&&!pic)drawDragon(c,cx,cy,R*1.12,(t.dir??Math.PI/2)+.6,'#5d5853',0,al*.85,1,false,false);else if(ar0)drawCreature(c,cx,cy,R*1.35,(t.dir??Math.PI/2)+1.2,ar0,0,al*.85,1,false);else drawToken(c,t,sx,sy,z,al*.8,.92,1.57,0);
    c.save();c.globalAlpha=Math.max(0,al);c.fillStyle='rgba(35,32,36,.45)';c.beginPath();c.arc(cx,cy,R*.9,0,7);c.fill();
@@ -2004,7 +2004,7 @@ function draw0(cv,mode,vp){
   const af=atkFx.get(t.id);if(af&&T-af.at<600&&!t.dead){const q=(T-af.at)/600,R=t.s*z/2,ax=sx+R,ay=sy+R;c.save();c.strokeStyle=`rgba(${af.rgb},${1-q})`;c.lineWidth=4*(1-q)+1;c.beginPath();c.arc(ax,ay,R*(1+q*.8),0,7);c.stroke();c.beginPath();for(let i=-1;i<2;i++){c.moveTo(ax-R*.6+i*R*.35,ay-R*.6);c.lineTo(ax+R*.6+i*R*.35,ay+R*.6)}c.stroke();c.restore()}
   if(!pl&&t.mhp&&!t.exit&&!t.dead){const R=t.s*z,w=R*.8,x0=SX(t.x)+R*.1,y0=SY(t.y)-7,fr=Math.max(0,t.hp??t.mhp)/t.mhp;c.fillStyle='rgba(0,0,0,.65)';c.fillRect(x0,y0,w,5);c.fillStyle=fr>.5?'#3fbf6f':fr>.25?'#e8b923':'#e24a4a';c.fillRect(x0,y0,w*fr,5)}
  }
- drawZonesOver(c,SX,SY,z,T,pl);
+ drawZonesOver(c,SX,SY,z,T,pl);drawExtras(c,SX,SY,z,T,pl,x0,y0,x1,y1);
  for(const p of parts){
   if(p.pal){const q=1-p.l/p.ml,ci=Math.min(p.pal.length-1,Math.floor(q*p.pal.length));c.globalCompositeOperation=q<.65?'lighter':'source-over';c.globalAlpha=Math.min(1,(p.l/p.ml)*1.6)*.8;c.fillStyle=p.pal[ci];c.beginPath();c.arc(SX(p.x),SY(p.y),p.r*z*(1+q*1.8),0,7);c.fill();c.globalCompositeOperation='source-over';continue}
   c.globalAlpha=Math.min(1,p.l*2);c.fillStyle=p.c;c.beginPath();c.arc(SX(p.x),SY(p.y),p.r*z,0,7);c.fill()}
@@ -2471,7 +2471,7 @@ dm.addEventListener('pointerdown',e=>{
  if(e.button===1||e.button===2||space){drag=pan;return}
  if(e.button!==0)return;
  if(e.altKey){fx('ping',{x:p.mx/cam.z+cam.x,y:p.my/cam.z+cam.y});return}
- const hit=hitTok(p.x,p.y)||(S.world&&tool==='select'?pinNear(p.mx/cam.z+cam.x,p.my/cam.z+cam.y,cam.z):null);
+ const hit=hitTok(p.x,p.y)||(S.world&&tool==='select'?pinNear(p.mx/cam.z+cam.x,p.my/cam.z+cam.y,cam.z):null);if(!hit&&S.ow&&tool==='select'){const cv=civAt(p.mx/cam.z+cam.x,p.my/cam.z+cam.y);if(cv){civTalk(cv,true);return}}
  if(hit&&tool==='token')setTool('select');
  const selT=sel&&S.tokens.find(o=>o.id===sel);
  if(tool==='select'&&hit&&(hit.trap||hit.item)&&selT&&!selT.trap&&!selT.item&&!selT.dead&&hit!==selT){drag={...pan,click:{id:selT.id,x:p.x,y:p.y}}}
@@ -2874,7 +2874,7 @@ function roomLootGen(r){const L=ROOMLOOT[baseName(r.n)];if(L)r.pre=baseName(r.n)
 function tvAsk(title,body,btns){let el=$('#tvask');if(!el){el=document.createElement('div');el.id='tvask';el.setAttribute('role','dialog');(IS_TV?$('#tvwrap'):document.body).appendChild(el)}
  delete el.dataset.ho;el.innerHTML=`<div class="tq"><b>${title}</b>${body?`<p>${body}</p>`:''}<div class="row2">${btns.map((b,i)=>`<button data-q="${i}"${i===0?' class="pri"':''}>${esc(b.t)}</button>`).join('')}</div></div>`;el.hidden=false;
  el.onclick=e=>{const q=e.target.dataset.q;if(q===undefined){if(e.target===el)el.hidden=true;return}el.hidden=true;const f=btns[+q].fn;if(f)f()}}
-function tvInteract(q){if(S.world){const pin=pinNear(q.x,q.y,(lastTV&&lastTV.z)||8);if(pin){townTV(pin);return true}return false}
+function tvInteract(q){if(S.ow){const cv=civAt(q.x,q.y);if(cv){civTalk(cv,false);return true}}if(S.world){const pin=pinNear(q.x,q.y,(lastTV&&lastTV.z)||8);if(pin){townTV(pin);return true}return false}
  const x=Math.floor(q.x),y=Math.floor(q.y),k=K(x,y),c=S.cells[k];if(!c||!S.fog[k])return false;
  {const mt=S.tokens.find(o=>!o.h&&!o.hid&&!o.item&&!o.trap&&!o.link&&!o.exit&&!isObjTok(o)&&!o.shop&&x>=o.x&&x<o.x+o.s&&y>=o.y&&y<o.y+o.s);if(mt)return monsterMenu(mt)}
  {const ob=S.tokens.find(o=>!o.item&&!o.hid&&!o.link&&!o.h&&(o.shop||isObjTok(o))&&x>=o.x&&x<o.x+o.s&&y>=o.y&&y<o.y+o.s);if(ob){if(ob.shop){openShop({...ob.shop,b:ob.shop.b||ob.n});return true}if(ob.note||DECF[ob.e]){tvAsk(`${esc(ob.e||'')} ${esc(ob.n)}`,esc(ob.note||DECF[ob.e]).replace(/\n/g,'<br>'),[{t:'Close'}]);return true}}}const me=tvPref||(IS_PLAY&&!IS_TABLE?myHero:null),hero=heroNear(x,y,me),h=hero&&heroOf(hero.h);
@@ -3184,7 +3184,7 @@ function linkName(base,x,y,roomN){base=String(base||'Link').replace(/ \d+$/,'');
  let n=rn?`${base} (${rn})`:base;if(!used.has(n))return n;for(let i=2;i<99;i++){const m=`${n} ${i}`;if(!used.has(m))return m}return n}
 function otherLinks(mid){const st=bgLive&&bgLive.id===mid?bgLive.S:loadMapState(mid);if(!st||!st.tokens)return[];return st.tokens.filter(t=>t.link).map(t=>{const c=(st.cells||{})[K(t.x,t.y)],r=c&&(st.rooms||[]).find(o=>o.id===c.r);return{id:t.id,n:t.n,room:r&&r.n!=='Passages'&&!t.n.includes(r.n)?r.n:''}})}
 function linkBackOther(t){const mid=t.link.map,live=bgLive&&bgLive.id===mid,st=live?bgLive.S:loadMapState(mid);if(!st)return false;const o=(st.tokens||[]).find(x=>x.id===t.link.to&&x.link);if(!o){toast('Pick a ladder or portal on that map first');return false}o.link.to=t.id;o.link.map=sMapId();if(live){changed();pushTV()}else saveMapState(mid,st);return true}
-function heroMoved(t){if(!t||!t.h||(S.opts||{}).autoreveal===false)return;let f=flood(t.x,t.y);const c0=S.cells[K(t.x,t.y)];if(c0&&(c0.t==='grate'||c0.t==='door')){const all=new Set(f);for(const[i,j]of[[1,0],[-1,0],[0,1],[0,-1]])if(passCell(t.x+i,t.y+j))for(const k of flood(t.x+i,t.y+j))all.add(k);f=all}for(const k of f)if(!S.fog[k]){reveal(f);return}}
+function heroMoved(t){if(t&&t.h&&S.ow){owSee(t.x,t.y);return}if(!t||!t.h||(S.opts||{}).autoreveal===false)return;let f=flood(t.x,t.y);const c0=S.cells[K(t.x,t.y)];if(c0&&(c0.t==='grate'||c0.t==='door')){const all=new Set(f);for(const[i,j]of[[1,0],[-1,0],[0,1],[0,-1]])if(passCell(t.x+i,t.y+j))for(const k of flood(t.x+i,t.y+j))all.add(k);f=all}for(const k of f)if(!S.fog[k]){reveal(f);return}}
 if(!IS_TV){$('#autorev').addEventListener('change',e=>{S.opts=S.opts||{};S.opts.autoreveal=e.target.checked;changed()});setTimeout(()=>{$('#autorev').checked=(S.opts||{}).autoreveal!==false},120)}
 /* ---------- surprises inside coffins, crates and chests ---------- */
 const CTRAPS={needle:{n:'Poison needle',save:'CON',dc:13,dmg:'1d4',ty:'poison',cond:'Poisoned'},darts:{n:'Dart trap',save:'DEX',dc:13,dmg:'2d4',ty:'piercing'},blade:{n:'Spring blade',save:'DEX',dc:14,dmg:'2d6',ty:'slashing'},gas:{n:'Poison gas',save:'CON',dc:13,dmg:'2d6',ty:'poison',cond:'Poisoned',area:1,fx:'gas'},fire:{n:'Fire rune',save:'DEX',dc:13,dmg:'3d6',ty:'fire',half:1,area:1,fx:'explode'},curse:{n:'Necrotic curse',save:'WIS',dc:13,dmg:'2d8',ty:'necrotic',cond:'Frightened'},alarm:{n:'Alarm',alarm:1}};
@@ -3576,10 +3576,12 @@ var SITEPOOL={cave:['giant-rat','kobold','goblin','giant-bat','wolf','hobgoblin'
  lair:['wolf','worg','dire-wolf','giant-hyena','owlbear','griffon','manticore','wyvern','chimera','young-green-dragon','young-red-dragon','hydra','adult-green-dragon','adult-red-dragon'],
  bog:['giant-frog','lizardfolk','crocodile','swarm-of-insects','will-o-wisp','green-hag','shambling-mound','troll','young-black-dragon','hydra'],
  ruin:['kobold','goblin','orc','gnoll','hobgoblin','wererat','orc-war-chief','gargoyle','minotaur','ettin','hill-giant','stone-giant','young-blue-dragon'],
+ under:['giant-rat','swarm-of-rats','kobold','thug','wererat','spy','gray-ooze','ghoul','otyugh','carrion-crawler','gelatinous-cube','bandit-captain','assassin','basilisk'],
+ mine:['kobold','giant-centipede','giant-spider','duergar','gray-ooze','hook-horror','ogre','umber-hulk','xorn','roper','stone-giant','behir'],
  frost:['ice-mephit','winter-wolf','yeti','frost-giant','young-white-dragon','abominable-yeti','remorhaz','ice-devil','adult-white-dragon']};
-var SITESTY={cave:['cave',1],crypt:['crypt',0],camp:['wood',0],tower:['stone',0],lair:['cave',1],bog:['dirt',1],ruin:['stone',0],frost:['snow',1]};
-var SITEDECO={cave:['🪨','🍄','💧','🦴','🕸️'],crypt:['⚰️','🕯️','🦴','💀','⚱️'],camp:['🔥','🛏️','🪵','🛢️','📦'],tower:['📚','🔮','🕯️','⚗️','📜'],lair:['🦴','🦴','🪨','💰','🥚'],bog:['🍄','🌿','💧','🪵'],ruin:['🪨','🗿','🛡️','⚔️','🕯️'],frost:['❄️','🧊','🪨','🦴']};
-var ROOMN={cave:['Cave mouth','Dripping tunnel','Fungus grotto','Underground pool','Bone pit','Crystal hollow','Collapsed gallery','Narrow crawl','Echoing chamber','Deep den'],
+var SITESTY={under:['stone',0],mine:['cave',1],cave:['cave',1],crypt:['crypt',0],camp:['wood',0],tower:['stone',0],lair:['cave',1],bog:['dirt',1],ruin:['stone',0],frost:['snow',1]};
+var SITEDECO={under:['💧','🐀','🛢️','🕯️','📦'],mine:['⛏️','🪨','🛒','💎','🕯️'],cave:['🪨','🍄','💧','🦴','🕸️'],crypt:['⚰️','🕯️','🦴','💀','⚱️'],camp:['🔥','🛏️','🪵','🛢️','📦'],tower:['📚','🔮','🕯️','⚗️','📜'],lair:['🦴','🦴','🪨','💰','🥚'],bog:['🍄','🌿','💧','🪵'],ruin:['🪨','🗿','🛡️','⚔️','🕯️'],frost:['❄️','🧊','🪨','🦴']};
+var ROOMN={under:['Sewer mouth','Overflow tunnel','Rat warren','Cistern','Old crypt','Beast pit','Thieves\' den','Collapsed cellar','Forgotten shrine','Smugglers\' vault'],mine:['Mine entrance','Ore cart tunnel','Timbered gallery','Flooded shaft','Glittering seam','Collapsed drift','Foreman\'s hut','Deep vein','The dark below'],cave:['Cave mouth','Dripping tunnel','Fungus grotto','Underground pool','Bone pit','Crystal hollow','Collapsed gallery','Narrow crawl','Echoing chamber','Deep den'],
  crypt:['Antechamber','Hall of the dead','Ossuary','Burial niches','Embalming room','Flooded crypt','Shrine of bones','Sealed tomb','Sarcophagus hall','Inner sanctum'],
  camp:['Lookout','Supply tent','Sleeping tent','Cook tent','Stockade','Armory tent','Prisoner pen','Loot tent','Officers tent','Leader\'s tent'],
  tower:['Entry hall','Library','Laboratory','Summoning room','Storeroom','Observatory','Golem workshop','Study','Vault','Top chamber'],
@@ -3587,8 +3589,8 @@ var ROOMN={cave:['Cave mouth','Dripping tunnel','Fungus grotto','Underground poo
  bog:['Muddy bank','Sunken path','Reed maze','Rotten hut','Black pool','Witch\'s hollow','Drowned shrine','Heart of the mire'],
  ruin:['Broken gate','Courtyard','Collapsed barracks','Old chapel','Guardroom','Cellar','Great hall','Throne room','Armory','Keep tower'],
  frost:['Ice tunnel','Frozen hall','Glacier crack','Icicle cave','Frozen lake','Bone cold den','Throne of ice','Heart of the glacier']};
-var SITEK={cave:['Cavern','Cave','Mine','Grotto'],crypt:['Barrow','Crypt','Tomb','Catacombs'],camp:['Camp','Hideout','Redoubt'],tower:['Tower','Spire','Sanctum'],lair:['Lair','Den','Nest'],bog:['Mire','Bog','Fen'],ruin:['Ruins','Fort','Keep'],frost:['Icecave','Frostkeep','Glacier Hall']};
-var SITEE={cave:'🕳️',crypt:'⚰️',camp:'⛺',tower:'🗼',lair:'🐾',bog:'🌿',ruin:'🏚️',frost:'❄️',wild:'⚔️'};
+var SITEK={under:['Sewers'],mine:['Mine'],cave:['Cavern','Cave','Mine','Grotto'],crypt:['Barrow','Crypt','Tomb','Catacombs'],camp:['Camp','Hideout','Redoubt'],tower:['Tower','Spire','Sanctum'],lair:['Lair','Den','Nest'],bog:['Mire','Bog','Fen'],ruin:['Ruins','Fort','Keep'],frost:['Icecave','Frostkeep','Glacier Hall']};
+var SITEE={under:'🕳️',mine:'⛏️',cave:'🕳️',crypt:'⚰️',camp:'⛺',tower:'🗼',lair:'🐾',bog:'🌿',ruin:'🏚️',frost:'❄️',wild:'⚔️'};
 function siteName(th){return pick(['Bleak','Raven','Frost','Ash','Gloom','Wolf','Stone','Black','Hollow','Iron','Dread','Mist','Thorn','Grim','Silver','Broken','Red','Old','Shadow','Cinder'])+pick(['rock','moor','fell','hold','mere','wood','reach','crag','vale','hollow','barrow','watch','fang','spire','deep'])+' '+pick(SITEK[th]||['Ruins'])}
 function siteTheme(p){if(!p||p.k!=='site')return null;const n=p.n;
  if(/crypt|tomb|grave(?!yard)|necro|dead|battlefield|haunted/i.test(n))return'crypt';if(/ice|frost|snow|sleet/i.test(n))return'frost';
@@ -3611,7 +3613,7 @@ function genSite(site,worldId,pinId){const th=SITESTY[site.th]?site.th:'ruin',[s
  const link=(A,B)=>{const[a,b]=cen(A),[c,d]=cen(B),line=[];for(let x=Math.min(a,c);x<=Math.max(a,c);x++)line.push([x,b]);for(let y=Math.min(b,d);y<=Math.max(b,d);y++)line.push([c,y]);if(th!=='camp')for(const[x,y]of line)for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++)wallIf(x+i,y+j);for(const[x,y]of line)carve(x,y,true)};
  for(let i=0;i<N;i++){const row=Math.floor(i/cols),col=row%2?cols-1-i%cols:i%cols,w=rint(8,13),h=rint(7,10),ox=2+col*SW+rint(0,SW-w-3),oy=2+row*SH+rint(0,SH-h-3);
   const d=[];for(let k=0;k<rint(2,4);k++)d.push([rint(2,w-3),rint(2,h-3),pick(deco)]);
-  const nm=i===0?first:i===N-1?last:(names.length?names.splice(Math.floor(Math.random()*names.length),1)[0]:'Chamber');
+  const nm=i===0?first:i===N-1?last:th==='under'&&i===2?'Smugglers\' tavern':(names.length?names.splice(Math.floor(Math.random()*names.length),1)[0]:'Chamber');
   const m=mat({w,h,st,cave:!!cave,d});ids.push(stamp(m,ox,oy,nm,i!==0,true,th==='camp'))}
  pass=S.nid++;S.rooms.push({id:pass,n:'Passages',x:0,y:0,w:1,h:1,nolabel:true});
  for(let i=1;i<N;i++)link(ids[i-1],ids[i]);if(N>5)link(ids[1],ids[Math.min(N-2,4)]);
@@ -3624,6 +3626,7 @@ function genSite(site,worldId,pinId){const th=SITESTY[site.th]?site.th:'ruin',[s
   for(let k=0;k<2;k++){const[a,c]=spot(lastId);mkMon(pick(foes.min),a,c,true)}
   const[cx2,cy2]=spot(lastId);const ch=chestTok(cx2,cy2,lvl,site.item||null,true);if(site.item)ch.jobItem=site.job}
  if(site.victim){const vr=ids[Math.max(1,N-2)],[x,y]=spot(vr),m=MONI.commoner;if(m){const v=mkMon(m,x,y,true,site.victim);v.cond=['Restrained'];v.ally=1}}
+ if(th==='under'&&ids[2]){const[x,y]=spot(ids[2]),[a,b]=spot(ids[2]);S.tokens.push({id:S.nid++,e:'🏪',n:'Black market counter',s:1,x,y,hid:true,enter:0,obj:1,shop:{type:'black',town:'',b:'Smugglers\' tavern'}});if(MONI.spy)mkMon(MONI.spy,a,b,true,'Smuggler barkeep').ally=1}
  const[gx,gy]=cen(ids[0]);const g=siteGate(gx,gy,worldId,pinId,'Back to the world map');
  if(th==='camp'){reveal(Object.keys(S.cells),1);S.sky='day'}else{reveal(roomKeys(ids[0]),1);S.sky='night';S.bgk=th==='frost'?'snow':th==='bog'?'swamp':'cave'}
  S.tv.zoom=1;S.tv.x=Math.round(gx-visCols()/2);S.tv.y=Math.round(gy-visRows()/2);return g}
@@ -3764,7 +3767,7 @@ function owLoad(cb){if(BIOME&&WORLD){cb&&cb();return}
  OWLOAD.then(()=>{if(BIOME&&cb)cb()})}
 function owSc(){return(WORLD&&WORLD.px||2400)/480}
 function placePos(p){const sc=owSc();return S.ow?{x:Math.floor(p.x/sc)*CH+(CH>>1),y:Math.floor(p.y/sc)*CH+(CH>>1)}:{x:Math.floor(p.x/sc),y:Math.floor(p.y/sc)}}
-function owTownBox(p){const pop=+p.pop||400,big=pop>15000?4:pop>5000?3:pop>1000?2:1,W=[56,76,96,120][big-1],H=[42,56,70,86][big-1],sc=owSc(),cx=Math.floor(p.x/sc)*CH+(CH>>1),cy=Math.floor(p.y/sc)*CH+(CH>>1);return{x:cx-Math.floor(W/2),y:cy-Math.floor(H/2)+1,W,H}}
+function owTownBox(p){const{W,H}=cityDims(p),sc=owSc(),cx=Math.floor(p.x/sc)*CH+(CH>>1),cy=Math.floor(p.y/sc)*CH+(CH>>1);return{x:cx-Math.floor(W/2),y:cy-Math.floor(H/2)+1,W,H}}
 function owIndex(){OWT=WORLD.places.map((p,i)=>({p,i})).filter(o=>['capital','city','town'].includes(o.p.k)).map(o=>({...o,...owTownBox(o.p)})).sort((a,b)=>(+b.p.pop||0)-(+a.p.pop||0));OWTC=new Map();
  const add=(M,k,v)=>{let a=M.get(k);if(!a)M.set(k,a=[]);a.push(v)};
  for(const t of OWT)for(let cy=Math.floor(t.y/CH);cy<=Math.floor((t.y+t.H)/CH);cy++)for(let cx=Math.floor(t.x/CH);cx<=Math.floor((t.x+t.W)/CH);cx++)add(OWTC,cx+','+cy,t);
@@ -3785,11 +3788,12 @@ function owCell(x,y,se){const b=owBiome(x,y),r=hsh(x,y,3),win=se==='winter',aut=
   case 7:return n>.6?{t:'floor',s:'water'}:r<.12?{t:'floor',s:'dirt',d:hpick(['🌿','🍄','🌳'],x,y,4)}:{t:'floor',s:win?'snow':'dirt'}}
  return{t:'floor',s:gr}}
 function owTownData(t){let d=OWTOWN.get(t.i);if(d)return d;const full=!IS_PLAY&&!IS_TV&&WORLD.full;
- const p=full?t.p:{...t.p,b:(t.p.bn||(t.p.b||[]).map(b=>b.n)).map(n=>({n}))};
+ const p=full?t.p:{...t.p,b:(t.p.bn||(t.p.b||[]).map(b=>b.n)).map(n=>({n}))};const sc=owSc(),bi=BIOME?BIOME[Math.floor(t.p.y/sc)*480+Math.floor(t.p.x/sc)]:2,ter=['grass','forest','grass','mountain','snow','volcano','desert','swamp'][bi]||'grass';
  const keep=S,rnd=Math.random;let sd=(t.i+1)*7919;Math.random=()=>{sd=(Math.imul(sd,48271)+11)%2147483647;if(sd<0)sd+=2147483647;return sd/2147483647};
- const sb=Object.assign(blank(),{nid:1,cells:{},rooms:[],tokens:[],fog:{}});S=sb;try{genTown(p,null,null)}catch(e){console.log('town',e)}finally{S=keep;Math.random=rnd}
+ const sb=Object.assign(blank(),{nid:1,cells:{},rooms:[],tokens:[],fog:{},civs:[]});S=sb;try{genCity(p,ter)}catch(e){console.log('town',e)}finally{S=keep;Math.random=rnd}
  const base=(t.i+1)*10000,rid=r=>r?-(base+r):r,cells=new Map();for(const k in sb.cells){const[x,y]=P(k),c={...sb.cells[k]};if(c.r)c.r=rid(c.r);cells.set(K(x+t.x,y+t.y),c)}
- d={cells,rooms:sb.rooms.map(r=>({...r,id:rid(r.id),x:r.x+t.x,y:r.y+t.y})),tokens:sb.tokens.filter(o=>!o.gate).map(o=>({...o,x:o.x+t.x,y:o.y+t.y}))};OWTOWN.set(t.i,d);return d}
+ d={cells,rooms:sb.rooms.filter(r=>!r.nolabel).map(r=>({...r,id:rid(r.id),x:r.x+t.x,y:r.y+t.y,...(r.lx!==undefined?{lx:r.lx+t.x,ly:r.ly+t.y}:{})})),tokens:sb.tokens.filter(o=>!o.gate).map(o=>({...o,x:o.x+t.x,y:o.y+t.y})),
+  civ:(sb.civs||[]).map((c,i)=>({...c,id:(t.i+1)*100000+i,tw:t.p.n,home:[c.home[0]+t.x,c.home[1]+t.y]}))};OWTOWN.set(t.i,d);return d}
 function owChunk(cx,cy){const k=cx+','+cy;let ch=owChunks.get(k);if(ch){ch.u=++owUse;return ch}if(!BIOME)return null;
  const se=S.season||'',segs=OWRC.get(k)||[],tws=OWTC.get(k)||[],cells=new Map(),doors=[];
  for(let y=cy*CH;y<cy*CH+CH;y++)for(let x=cx*CH;x<cx*CH+CH;x++){const kk=K(x,y);let c=null;
@@ -3810,13 +3814,13 @@ function owCells(ed){if(ed&&ed.__ow)return ed;const E=ed||{};
   ownKeys(){if(OWHIDE)return[];if(!owKeysCache){const s=new Set(OWALL.keys());for(const k in E){if(E[k])s.add(k);else s.delete(k)}owKeysCache=[...s]}return owKeysCache},
   getOwnPropertyDescriptor(t,k){const v=H.get(t,k);return v===undefined?undefined:{value:v,writable:true,enumerable:true,configurable:true}}};
  return new Proxy(E,H)}
-function fixOpen(st){if(!st||!st.ow)return;if(!st.cells||!st.cells.__ow)st.cells=owCells(st.cells);if(st.fog!==FOGALL)st.fog=FOGALL;if(st===S&&(S.season||'')!==owSeason){owSeason=S.season||'';owFlush()}if(!BIOME)owLoad(()=>{owKeysCache=null})}
+function fixOpen(st){if(!st||!st.ow)return;if(!st.cells||!st.cells.__ow)st.cells=owCells(st.cells);if(!st.fog||!st.fog.__owf)st.fog=owFog(st);if(st===S&&(S.season||'')!==owSeason){owSeason=S.season||'';owFlush()}if(!BIOME)owLoad(()=>{owKeysCache=null})}
 var OWHIDE=false;function owView(x0,y0,x1,y1,z){if(z<5&&S.ow){OWHIDE=true;queueMicrotask(()=>{OWHIDE=false})}if(!S.ow||!BIOME||z<5)return;const a=Math.floor(x0/CH),b=Math.floor(y0/CH),c=Math.floor(x1/CH),d=Math.floor(y1/CH);if((c-a+1)*(d-b+1)>42)return;for(let cy=b;cy<=d;cy++)for(let cx=a;cx<=c;cx++)if(cx>=0&&cy>=0&&cx<480&&cy<480)owChunk(cx,cy)}
 function drawOW(c,SX,SY,z,W,H,ox,oy){if(!WIMG||WIMG.dataset.src!=='world.jpg'){WIMG=new Image();WIMG.dataset.src='world.jpg';WIMG.src='world.jpg'}const tot=480*CH;
  c.fillStyle='#9fb6a8';c.fillRect(0,0,W,H);if(!(WIMG.complete&&WIMG.naturalWidth))return;const iw=WIMG.naturalWidth,f=iw/tot,x0=Math.max(0,ox),y0=Math.max(0,oy),x1=Math.min(tot,ox+W/z),y1=Math.min(tot,oy+H/z);if(x1<=x0||y1<=y0)return;
- c.drawImage(WIMG,x0*f,y0*f,(x1-x0)*f,(y1-y0)*f,SX(x0),SY(y0),(x1-x0)*z,(y1-y0)*z);
+ c.drawImage(WIMG,x0*f,y0*f,(x1-x0)*f,(y1-y0)*f,SX(x0),SY(y0),(x1-x0)*z,(y1-y0)*z);if(DRAWPL&&z>=5){c.fillStyle='rgba(8,6,10,.82)';c.fillRect(0,0,W,H)}
  if(z<4)for(const t of S.tokens){if(!t.h||t.dead||t.exit||t.hid)continue;const h=heroOf(t.h);c.beginPath();c.arc(SX(t.x+.5),SY(t.y+.5),Math.max(5,z*1.2),0,7);c.fillStyle=(h&&h.c)||'#3fd0b6';c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke()}}
-function owPopulate(cx,cy){if(!S.ow||!WORLD)return;const k=cx+','+cy;S.ow.seen=S.ow.seen||{};if(S.ow.seen[k])return;S.ow.seen[k]=1;let add=false;const sc=owSc();
+function owPopulate(cx,cy){if(!S.ow||!WORLD)return;if(S.ow.v!==2){S.ow.v=2;S.ow.tsp={};S.ow.seen={};S.tokens=S.tokens.filter(t=>!t.tw&&!t.sign&&!((t.pk==='site'||t.pk==='disc')&&!t.link.map));S.rooms=S.rooms.filter(r=>!(r.id<0))}const k=cx+','+cy;S.ow.seen=S.ow.seen||{};if(S.ow.seen[k])return;S.ow.seen[k]=1;let add=false;const sc=owSc();
  for(const t of OWTC.get(k)||[]){S.ow.tsp=S.ow.tsp||{};if(S.ow.tsp[t.p.n])continue;S.ow.tsp[t.p.n]=1;const d=owTownData(t);
   for(const r of d.rooms)if(!S.rooms.some(o=>o.id===r.id))S.rooms.push({...r});for(const o of d.tokens)S.tokens.push({...o,id:S.nid++,tw:t.p.n});
   const c=placePos(t.p);S.tokens.push({id:S.nid++,e:'🪧',n:t.p.n,s:1,x:c.x+2,y:c.y-1,hid:false,enter:0,obj:1,sign:1,place:t.p.n,note:townInfo(t.p)});add=true}
@@ -3835,7 +3839,7 @@ function owPath(sx,sy,tx,ty){if(Math.max(Math.abs(tx-sx),Math.abs(ty-sy))>500)re
 function owTravel(t,x,y,quiet){const path=owPath(t.x,t.y,x,y);if(!path||path.length<2){if(!quiet)toast(path?`${t.n} is already there`:`There's no way through to there from here. Try a closer spot.`);return false}undoPush();
  const grp=t.h?S.tokens.filter(o=>o.h&&!o.dead&&!o.exit&&!o.hid&&o!==t&&Math.max(Math.abs(o.x-t.x),Math.abs(o.y-t.y))<=6):[],T0=now(),sp=Math.max(1,path.length/15),end=path[path.length-1],spots=spotsNear(end[0],end[1],grp.length+1,[t.id,...grp.map(o=>o.id)]);
  [t,...grp].forEach((o,i)=>{const dst=i?spots[i]:end,p2=i?[[o.x,o.y],...path.slice(1,-1),dst]:path;o.walk={at:T0,path:p2,sp};const id=o.id,dur=(p2.length-1)/(6*sp)*1000+150;
-  later(()=>{const q=S.tokens.find(v=>v.id===id);if(!q||!q.walk)return;q.x=dst[0];q.y=dst[1];delete q.walk;if(!i){if(S.ow){S.tv.x=Math.round(dst[0]-visCols()/2);S.tv.y=Math.round(dst[1]-visRows()/2)}heroMoved(q);linkCheck(q);if(q.h&&path.length>40&&!IS_PLAY&&!IS_TV&&!IS_CODM)owEvent(q,path.length)}changed()},dur)});
+  later(()=>{const q=S.tokens.find(v=>v.id===id);if(!q||!q.walk)return;q.x=dst[0];q.y=dst[1];delete q.walk;if(!i){for(let k=0;k<path.length;k+=5)owSee(path[k][0],path[k][1]);if(S.ow){S.tv.x=Math.round(dst[0]-visCols()/2);S.tv.y=Math.round(dst[1]-visRows()/2)}heroMoved(q);linkCheck(q);if(q.h&&path.length>40&&!IS_PLAY&&!IS_TV&&!IS_CODM)owEvent(q,path.length)}changed()},dur)});
  changed();if(!quiet&&path.length>12)toast(`${grp.length?'The party':t.n} walks ${path.length*5>=5280?(Math.round(path.length*5/528)/10)+' miles':path.length*5+' ft'}`);return true}
 function owEvent(t,len){const rate=S.encRate??.4;if(Math.random()>rate*Math.min(1,len/200)*.7)return;const lvl=partyLvl(),ev=pick(['ambush','ambush','wolves','merchant','wagon','find','find','traveler','shrine','dead']),a=Math.random()*6.28,fx=Math.round(t.x+Math.cos(a)*9),fy=Math.round(t.y+Math.sin(a)*9);
  const sp=n=>spotsNear(fx,fy,n,[]),say=(h,b)=>{tvAsk(h,esc(b),[{t:'OK'}]);S.handout={n:h,x:b,t:Date.now()}};undoPush();
@@ -3850,20 +3854,183 @@ function owEvent(t,len){const rate=S.encRate??.4;if(Math.random()>rate*Math.min(
 function owNearTown(x,y){let b=null,bd=1e18;for(const t of OWT){const c=placePos(t.p),d=(c.x-x)**2+(c.y-y)**2;if(d<bd){bd=d;b=t.p}}return b}
 /* moving between the world map and the open world */
 function owMaps(){const a=mapsGet();return{ov:a.find(m=>m.g==='world'&&!m.ow&&m.n==='Your world')||a.find(m=>m.g==='world'&&m.ov),open:a.find(m=>m.ow)}}
-function owNewState(){const st=Object.assign(blank(),{});campaignFrom(S,st);st.ow={v:1,seen:{},tsp:{}};st.cells={};st.sky='day';st.tokens=[];st.rooms=[];return st}
+function owNewState(){const st=Object.assign(blank(),{});campaignFrom(S,st);st.ow={v:2,seen:{},tsp:{},ex:{}};st.cells={};st.sky='day';st.tokens=[];st.rooms=[];return st}
 function owGoto(mapId,x,y){if(!BIOME)return owLoad(()=>owGoto(mapId,x,y));const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit&&!t.hid);if(!hs.length)return toast('Put the party on this map first (Players tab).');
  const ns=loadMapState(mapId);if(!ns)return toast('That map is missing');ns.tokens=ns.tokens||[];let an=ns.tokens.find(t=>t.anchor);if(!an){an={id:1e8+Math.floor(Math.random()*1e6),e:'📍',n:'Fast travel point',s:1,hid:true,enter:0,anchor:1,link:{k:'anchor'}};ns.tokens.push(an)}an.x=x;an.y=y;
  if(!ns.cells)ns.cells={};saveMapState(mapId,ns);const T0=now();hs.forEach(t=>{t.trav={at:T0,k:'town',x:t.x,y:t.y}});changed();later(()=>crossMap(mapId,'town',hs.map(t=>t.id),an.id),900)}
 function owFastTravel(){if(!S.ow)return;const{ov}=owMaps();if(!ov)return toast('Make the world map first: Maps tab, Your world.');const h=S.tokens.find(t=>t.h&&!t.dead&&!t.exit);owGoto(ov.id,h?Math.floor(h.x/CH):240,h?Math.floor(h.y/CH):240)}
 function owWalkHere(x,y){let{open}=owMaps();if(!open){const a=mapsGet(),id='m'+Date.now();a.push({id,n:'Open world',g:'world',ow:1});mapsSet(a);saveMapState(id,owNewState());open={id};renderMaps()}owGoto(open.id,x*CH+(CH>>1),y*CH+(CH>>1)+2)}
 
-function buildOpen(){S.ow={v:1,seen:{},tsp:{}};S.cells=owCells({});S.fog=FOGALL;S.sky='day';const st=worldPlace('Dolores')||WORLD.places[0],c=placePos(st);let i=0;
+function buildOpen(){S.ow={v:2,seen:{},tsp:{},ex:{}};S.cells=owCells({});S.fog=owFog(S);S.sky='day';const st=worldPlace('Dolores')||WORLD.places[0],c=placePos(st);let i=0;
  for(const h of(S.heroes||[]).slice(0,8)){S.tokens.push({id:S.nid++,e:'',n:h.n,c:h.c||'',k:'',dir:Math.PI/2,x:c.x+(i%3),y:c.y+1+Math.floor(i/3),s:1,hid:false,enter:0,m:'',h:h.id});i++}
  S.tv.zoom=1;S.tv.x=Math.round(c.x-visCols()/2);S.tv.y=Math.round(c.y-visRows()/2);cam.z=24;cam.x=c.x-25;cam.y=c.y-15;owLoad(()=>{owKeysCache=null;changed()})}
 function owBtn(){if(!worldOK())return toast('Type your world PIN first (Maps tab).');if(!WORLD||!WORLD.full)return loadWorld(owBtn);
  if(S.ow)return owFastTravel();const h=S.tokens.find(t=>t.h&&!t.dead&&!t.exit);
  if(S.world&&h)return owWalkHere(h.x,h.y);
  const{open}=owMaps();if(open){switchMap(open.id);fixNid();renderUI();renderMaps();return}newFromTemplate('open')}
+
+/* ---------- big cities for the open world ---------- */
+function cityDims(p){const pop=+p.pop||400;if(p.k==='site')return{W:56,H:42};const side=Math.round(Math.max(56,Math.min(440,40+Math.sqrt(pop)*1.9)));return{W:side,H:Math.round(side*.82)}}
+function putBld(m,ox,oy,name,nolabel){const id=S.nid++;for(const k in m.cells){const[x,y]=P(k);S.cells[K(x+ox,y+oy)]={...m.cells[k],r:id}}S.rooms.push({id,n:name,x:ox,y:oy,w:m.w,h:m.h,...(nolabel?{nolabel:true}:{})});return id}
+function rr(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+var CIVE=['🧑','👩','👨','🧔','👵','👴','🧒','👧','👦','👱','👩‍🦰','🧑‍🦱'],CIVJOB=['farmer','baker','fishmonger','washerwoman','street sweeper','beggar','minstrel','courier','apprentice','carpenter','pilgrim','flower seller','tinker','merchant','priest','town crier','drunkard','noble','urchin','guard'];
+function genCity(p,ter,opt){opt=opt||{};const{W,H}=cityDims(p),pop=+p.pop||400,cx=W>>1,cy=H>>1,big=pop>15000?4:pop>5000?3:pop>1000?2:1,gnd=groundFor(ter||'grass'),road=big>=2?'road':'dirt',trees=treesFor(ter||'grass');
+ const inS=(x,y)=>{const dx=(x-cx)/(W/2-1),dy=(y-cy)/(H/2-1);return dx*dx+dy*dy<1-.16*vnoise(x,y,14,31)};
+ const g=S.nid++;S.rooms.push({id:g,n:p.n,x:0,y:0,w:W,h:H,info:townInfo(p),lx:cx+3,ly:cy-3});S.civs=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(inS(x,y))S.cells[K(x,y)]={t:'floor',s:gnd,r:g};else if(opt.fill)S.cells[K(x,y)]={t:'floor',s:gnd,r:g};
+ const B=18,ox0=((cx-1)%B+B)%B,oy0=((cy-1)%B+B)%B,isIn=(x,y)=>inS(x,y);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!isIn(x,y))continue;const sx=(x-ox0)%B,sy=(y-oy0)%B,main=Math.abs(x-cx)<=1||Math.abs(y-cy)<=1;if(main||sx<3||sy<3)S.cells[K(x,y)]={t:'floor',s:main||big>=3?'road':road,r:g}}
+ if(big>=3){for(let y=0;y<H;y++)for(let x=0;x<W;x++){if(!isIn(x,y))continue;let edge=false;for(const[i,j]of[[2,0],[-2,0],[0,2],[0,-2]])if(!isIn(x+i,y+j)){edge=true;break}if(edge&&!(Math.abs(x-cx)<=2||Math.abs(y-cy)<=2))S.cells[K(x,y)]={t:'wall',s:'stone',r:g}}}
+ // blocks
+ const blocks=[];for(let by=oy0+3-B;by<H;by+=B)for(let bx=ox0+3-B;bx<W;bx+=B){const w=B-3,h=B-3;if(bx<2||by<2)continue;let ok=true;for(const[a,b]of[[bx,by],[bx+w-1,by],[bx,by+h-1],[bx+w-1,by+h-1]])if(!isIn(a,b)||!isIn(a+2,b+2)||!isIn(a-2,b-2)){ok=false;break}if(!ok)continue;
+  const d=Math.hypot((bx+w/2-cx)/(W/2),(by+h/2-cy)/(H/2));blocks.push({x:bx,y:by,w,h,d,i:Math.round((bx-ox0-3)/B),j:Math.round((by-oy0-3)/B),use:null})}
+ blocks.sort((a,b)=>a.d-b.d);const bAt=(i,j)=>blocks.find(b=>b.i===i&&b.j===j);
+ const names=[],seen=new Set();const addN=n=>{const k=String(n).toLowerCase().replace(/[^a-z]/g,'').replace(/(.)\1+/g,'$1').slice(0,12);if(!k||seen.has(k)||n===p.n||n.length>40)return;seen.add(k);names.push(n)};
+ for(const b of p.b||[])addN(b.n);for(const n of[...(p.am||[]),...(p.uq||[]),...(p.ft||[])])addN(n);
+ const royal=p.k==='capital'||names.some(n=>/palace|castle|keep|citadel/i.test(n))||pop>15000;
+ // market plaza
+ const plaza=blocks[0];if(plaza){plaza.use='plaza';for(let y=plaza.y;y<plaza.y+plaza.h;y++)for(let x=plaza.x;x<plaza.x+plaza.w;x++)S.cells[K(x,y)]={t:'floor',s:'road',r:g};S.cells[K(plaza.x+7,plaza.y+7)].d='⛲';
+  [['general','Market stall'],['food','Food stall'],['tailor','Cloth stall'],['jeweler','Trinket stall'],['alchemist','Herb stall'],['weapons','Blade stall']].slice(0,2+big).forEach(([ty,n],i)=>S.tokens.push({id:S.nid++,e:'🏪',n,s:1,x:plaza.x+2+(i%3)*5,y:plaza.y+2+Math.floor(i/3)*10,hid:false,enter:0,obj:1,shop:{type:ty,town:p.n,b:n}}))}
+ // castle
+ let castle=null;if(royal){const cw=p.k==='capital'?4:3,ch=p.k==='capital'?3:2,ci=plaza?plaza.i:0,cj=plaza?plaza.j:0;let best=null;
+  for(const b of blocks){if(b.use)continue;let ok=true;for(let j=0;j<ch&&ok;j++)for(let i=0;i<cw&&ok;i++){const q=bAt(b.i+i,b.j+j);if(!q||q.use)ok=false}if(!ok)continue;const sc=Math.hypot(b.i+cw/2-ci,b.j+ch/2-cj-1.5)+(b.j>cj?3:0);if(!best||sc<best[0])best=[sc,b]}
+  if(best){const b=best[1];for(let j=0;j<ch;j++)for(let i=0;i<cw;i++)bAt(b.i+i,b.j+j).use='castle';castle={x:b.x,y:b.y,w:cw*B-3,h:ch*B-3};genCastle(castle,p,g,gnd)}}
+ // graveyard, park, farms
+ const outer=blocks.filter(b=>!b.use&&b.d>.55);const gy=outer.length?outer[Math.floor(Math.random()*outer.length)]:null;
+ if(gy&&big>=1){gy.use='grave';for(let y=gy.y;y<gy.y+gy.h;y++)for(let x=gy.x;x<gy.x+gy.w;x++){const c={t:'floor',s:'dirt',r:g};if((x-gy.x)%2===1&&(y-gy.y)%3===1&&Math.random()<.85)c.d=Math.random()<.85?'🪦':'⚰️';S.cells[K(x,y)]=c}
+  const mz=mat({w:7,h:6,st:'crypt',d:[[3,2,'🕯️']],door:[[3,5]]});const id=putBld(mz,gy.x+4,gy.y+4,'Mausoleum');S.tokens.push({id:S.nid++,e:'⚰️',n:`Catacombs of ${p.n}`,s:1,x:gy.x+7,y:gy.y+6,hid:false,enter:0,link:{k:'town',to:null,map:null,party:true},site:{th:'crypt',n:`Catacombs of ${p.n}`,lvl:0,desc:`Old tombs beneath ${p.n}'s graveyard.`},pk:'disc'})}
+ if(big>=3){const pk=blocks.find(b=>!b.use&&b.d>.3&&b.d<.6);if(pk){pk.use='park';for(let y=pk.y;y<pk.y+pk.h;y++)for(let x=pk.x;x<pk.x+pk.w;x++){const c={t:'floor',s:'grass',r:g};if(Math.random()<.18)c.d=pick(trees);S.cells[K(x,y)]=c}S.cells[K(pk.x+7,pk.y+7)].d='⛲'}}
+ for(const b of blocks)if(!b.use&&b.d>.78&&Math.random()<.35){b.use='farm';for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++){const c={t:'floor',s:'dirt',r:g};if(y%2===0&&x%3)c.d=ter==='desert'?'🌵':'🌾';S.cells[K(x,y)]=c}}
+ // named buildings
+ const lots=[];for(const b of blocks)if(!b.use)for(const[dx,dy]of[[0,0],[8,0],[0,8],[8,8]])lots.push({b,x:b.x+dx,y:b.y+dy,top:dy===0,d:b.d,used:false});
+ const placed=[];
+ for(const n of names){const sp=bldSpec(n);let done=false;
+  if(sp.w>=11){const b=blocks.find(q=>!q.use&&!lots.some(l=>l.b===q&&l.used));if(b){b.use='bld';for(const l of lots)if(l.b===b)l.used=true;const w=Math.min(15,sp.w+2),h=Math.min(15,sp.h+2);const m=bldMat(sp,w,h,[Math.floor(w/2),h-1]);const id=putBld(m,b.x+((15-w)>>1),b.y+((15-h)>>1),n);placed.push({n,x0:b.x+((15-w)>>1),y0:b.y+((15-h)>>1),w,h,id,sp});done=true}}
+  if(!done){const l=lots.find(q=>!q.used);if(!l)break;l.used=true;const w=7,h=7,m=bldMat(sp,w,h,[3,l.top?0:6]);const id=putBld(m,l.x,l.y,n);placed.push({n,x0:l.x,y0:l.y,w,h,id,sp})}}
+ // houses
+ let hn=0;for(const l of lots){if(l.used)continue;if(Math.random()>.97-.45*l.d)continue;const w=rr(5,7),h=rr(5,7),ox=l.x+rr(0,7-w),oy=l.top?l.y:l.y+7-h,rich=l.d<.35;
+  const m=mat({w,h,st:rich?'stone':'wood',d:[[1+rr(0,w-3),1+rr(0,h-3),pick(['🛏️','🪑','🔥','🍞','🧺','🛢️'])]],door:[[rr(1,w-2),l.top?0:h-1]]});putBld(m,ox,oy,'House',true);hn++;
+  if(Math.random()<.12){const tx=ox+(w>>1),ty=l.top?oy-1:oy+h;const c=S.cells[K(tx,ty)];if(c&&c.t==='floor')c.d=pick(['🌷','🪴','🐓','🐕','🛒','🪵'])}}
+ for(let i=0;i<W*H/90;i++){const x=rr(0,W-1),y=rr(0,H-1),c=S.cells[K(x,y)];if(c&&c.r===g&&c.s===gnd&&!c.d)c.d=pick(trees)}
+ // keepers, shops, NPCs (real tokens on the DM screen)
+ for(const b of placed){const doc=(p.b||[]).find(o=>o.n===b.n),kt=keeperName(doc&&doc.x);
+  const st=doc&&doc.i&&doc.i.length?(shopTypeOf(b.n)||'general'):(/council|order|school|college|guild|temple|hall|court|palace|castle|garrison|barracks|retreat|circle|cult|sewer|fountain|quarry|mine|farm|bank|real estate|counting|house|park/i.test(b.n)?null:shopTypeOf(b.n));
+  if(st)S.tokens.push({id:S.nid++,e:'🏪',n:b.n+' counter',s:1,x:b.x0+b.w-2,y:b.y0+1,hid:false,enter:0,obj:1,shop:{type:st,town:p.n,b:b.n,items:doc&&doc.i&&doc.i.length?doc.i:null}});
+  S.civs.push({n:kt||(({noble:'Official',guard:'Guard',priest:'Priest',mage:'Scholar'}[b.sp.mon])||'Keeper')+' of '+b.n,home:[b.x0+1+(b.w>>1),b.y0+(b.h>>1)],k:b.sp.mon==='guard'?'guard':'keeper',r:2});
+  const r=S.rooms.find(o=>o.id===b.id);if(r&&doc&&doc.x)r.info=doc.x}
+ if(WORLD&&WORLD.npcs&&townNPCs){townNPCs(p).forEach((o,i)=>{if(castle&&/king|queen|emperor|prince|princess|lord|royal/i.test(o.n))return;const cre=npcCre(o),b=placed.find(b=>b.n.length>4&&o.bio&&o.bio.toLowerCase().includes(b.n.toLowerCase()));const x=b?b.x0+2:(plaza?plaza.x+4+(i%4)*2:cx+2),y=b?b.y0+2:(plaza?plaza.y+6+Math.floor(i/4)*2:cy+2);const t={id:S.nid++,...cre,x,y,hid:false,enter:0,dir:Math.PI/2,hp:cre.hp,mhp:cre.hp};delete t.cr;delete t.sub;S.tokens.push(t)})}
+ // townsfolk and patrols (drawn on every screen, not stored)
+ const streets=[];for(let i=0;i<4000&&streets.length<600;i++){const x=rr(1,W-2),y=rr(1,H-2),c=S.cells[K(x,y)];if(c&&c.r===g&&(c.s==='road'||c.s===road)&&!c.d)streets.push([x,y])}
+ const nf=Math.min(170,Math.max(6,Math.round(pop/220))),ng=Math.min(40,Math.round(pop/1100));
+ for(let i=0;i<nf&&streets.length;i++){const s=streets[i%streets.length];S.civs.push({n:'Townsfolk',job:pick(CIVJOB),home:[s[0],s[1]],k:'folk',e:pick(CIVE),r:5})}
+ for(let i=0;i<ng&&streets.length;i++){const s=streets[(i*7+3)%streets.length];S.civs.push({n:'Town guard',home:[s[0],s[1]],k:'guard',r:7})}
+ // underground ways
+ if(big>=2&&streets.length){const s=streets[Math.floor(streets.length/3)];S.cells[K(s[0],s[1])]={t:'floor',s:'road',r:g};S.tokens.push({id:S.nid++,e:'🕳️',n:`Sewers under ${p.n}`,s:1,x:s[0],y:s[1],hid:false,enter:0,link:{k:'town',to:null,map:null,party:true},site:{th:'under',n:`Sewers under ${p.n}`,lvl:0,desc:`Tunnels, smugglers and things that live in the dark under ${p.n}.`},pk:'disc'})}
+ if(/mine|quarry|ore|forge|smelt/i.test(names.join(' '))||ter==='mountain'||big>=4){const eb=blocks.filter(b=>b.d>.6&&!b.use);const b=eb.length?eb[0]:null;if(b){b.use='mine';const x=b.x+7,y=b.y+7;for(let j=-2;j<=2;j++)for(let i=-2;i<=2;i++){const c={t:'floor',s:'dirt',r:g};if(Math.random()<.3)c.d=pick(['🪨','⛏️','🛒'])
+  ;S.cells[K(x+i,y+j)]=c}S.tokens.push({id:S.nid++,e:'⛏️',n:`${p.n} mine`,s:1,x,y,hid:false,enter:0,link:{k:'town',to:null,map:null,party:true},site:{th:'mine',n:`${p.n} mine`,lvl:0,desc:'Old shafts, rich ore and things that dig.'},pk:'disc'})}}
+ return{plaza,castle}}
+function bldMat(sp,w,h,door){const d=[];let di=0;for(let yy=2;yy<h-2&&di<sp.d.length*2;yy+=2)for(let xx=2;xx<w-2&&di<sp.d.length*2;xx+=3){d.push([xx,yy,sp.d[di%sp.d.length]]);di++}
+ if(sp.open){const cells={};for(let y=0;y<h;y++)for(let x=0;x<w;x++)cells[K(x,y)]={t:'floor',s:sp.st};for(const[a,b,e]of d)cells[K(a,b)].d=e;return{w,h,cells}}return mat({w,h,st:sp.st,d,door:[door]})}
+function genCastle(R,p,g,gnd){const{x,y,w,h}=R,set=(a,b,c)=>{S.cells[K(a,b)]={...c,r:c.r||g}};
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++)set(x+i,y+j,{t:'floor',s:'grass'});
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++)if(i<2||j<2||i>=w-2||j>=h-2)set(x+i,y+j,{t:'wall',s:'stone'});
+ const gx=x+(w>>1);for(let j=h-2;j<h;j++)for(let i=-1;i<=1;i++)set(gx+i,y+j,{t:'floor',s:'road'});for(let j=y+2;j<y+h-2;j++)for(let i=-1;i<=1;i++)set(gx+i,j,{t:'floor',s:'road'});
+ const cid=S.nid++;S.rooms.push({id:cid,n:(p.k==='capital'?'Royal castle of ':'Castle of ')+p.n,x,y,w,h,lx:x+3,ly:y+3});
+ const tw=[[x,y],[x+w-7,y],[x,y+h-7],[x+w-7,y+h-7]];tw.forEach(([a,b],i)=>putBld(mat({w:7,h:7,st:'stone',d:[[3,3,'🏹']],door:[[i%2?0:6,3]]}),a,b,'Tower'));
+ const kw=Math.max(30,Math.floor(w*.62)),kh=Math.max(18,Math.floor(h*.5)),kx=x+((w-kw)>>1),ky=y+3,sw=9,th=kw-2*sw+2;
+ // throne room
+ const tr=[];for(let j=2;j<kh-2;j+=3){tr.push([1,j,'🚩']);tr.push([th-2,j,'🚩'])}for(let j=1;j<kh-1;j++)tr.push([th>>1,j,'🟥']);tr.push([th>>1,1,'🪑']);tr.push([(th>>1)-2,1,'🕯️']);tr.push([(th>>1)+2,1,'🕯️']);
+ const tid=putBld(mat({w:th,h:kh,st:'wood',d:tr,door:[[th>>1,kh-1]]}),kx+sw-1,ky,'Throne room');
+ putBld(mat({w:sw,h:kh>>1,st:'stone',d:[[2,2,'🛏️'],[5,2,'👑'],[3,4,'🕯️']],door:[[sw-1,(kh>>2)]]}),kx,ky,'Royal quarters');
+ putBld(mat({w:sw,h:kh-(kh>>1)+1,st:'stone',d:[[2,2,'🍖'],[5,2,'🔥'],[3,4,'🍷']],door:[[sw-1,3]]}),kx,ky+(kh>>1)-1,'Royal kitchen');
+ putBld(mat({w:sw,h:kh>>1,st:'stone',d:[[2,2,'⚔️'],[5,2,'🛡️'],[3,4,'🏹']],door:[[0,(kh>>2)]]}),kx+sw+th-2,ky,'Armory');
+ const tv=putBld(mat({w:sw,h:kh-(kh>>1)+1,st:'crypt',d:[[2,2,'💰'],[5,2,'💎'],[3,4,'👑'],[6,4,'💰']]}),kx+sw+th-2,ky+(kh>>1)-1,'Royal treasury');
+ S.cells[K(kx+sw+th-2,ky+(kh>>1)+2)]={t:'door',s:'stone',sec:true,r:tv};
+ S.tokens.push({id:S.nid++,e:'🧰',n:'Royal hoard',s:1,item:true,loot:rollChest('hoard').map(n=>({n})),x:kx+sw+th+2,y:ky+(kh>>1)+3,hid:true,enter:0});
+ // secret escape tunnel from the quarters to a tower
+ const ex=kx+1,ey=ky+(kh>>2)+1;S.cells[K(kx,ey)]={t:'door',s:'stone',sec:true};for(let i=kx-1;i>=x+4;i--)S.cells[K(i,ey)]={t:'floor',s:'cave'};for(let j=ey;j<=y+h-8;j++)S.cells[K(x+4,j)]={t:'floor',s:'cave'};S.cells[K(x+4,y+h-7)]={t:'door',s:'stone',sec:true};
+ putBld(mat({w:11,h:8,st:'wood',d:[[2,2,'🛏️'],[5,2,'🛏️'],[8,2,'🛏️'],[2,5,'🛏️'],[5,5,'⚔️'],[8,5,'🛡️']],door:[[10,4]]}),x+9,y+h-16,'Barracks');
+ putBld(mat({w:11,h:8,st:'stone',d:[[5,2,'⛪'],[2,4,'🕯️'],[8,4,'🕯️']],door:[[0,4]]}),x+w-15,y+h-16,'Royal chapel');
+ // the monarch
+ const roy=WORLD&&WORLD.npcs?townNPCs(p).filter(o=>/king|queen|emperor|monarch/i.test(o.n)):[],thx=kx+sw-1+(th>>1),thy=ky+1;
+ if(roy.length)roy.forEach((o,i)=>{const cre=npcCre(o),t={id:S.nid++,...cre,x:thx+(i?2*i:0),y:thy+(i?1:0),hid:false,enter:0,dir:Math.PI/2,hp:cre.hp,mhp:cre.hp,regal:/queen/i.test(o.n)?'queen':'king'};delete t.cr;delete t.sub;S.tokens.push(t)});
+ else if(MONI.noble){const m=MONI.knight||MONI.noble,t={id:S.nid++,...monTok(m),x:thx,y:thy,hid:false,enter:0,dir:Math.PI/2,hp:m.hp*3,mhp:m.hp*3,regal:'king'};delete t.cr;t.n=(p.k==='capital'?'King of ':'Lord of ')+p.n;S.tokens.push(t)}
+ // royal guard
+ const G=MONI.knight||MONI.veteran||MONI.guard,n=p.k==='capital'?20:12,spots=[];for(let j=3;j<kh-2;j+=3){spots.push([kx+sw+1,ky+j]);spots.push([kx+sw+th-5,ky+j])}spots.push([gx-2,y+h-3],[gx+2,y+h-3],[gx-2,y+h-1],[gx+2,y+h-1]);tw.forEach(([a,b])=>spots.push([a+3,b+3]));for(let i=0;i<6;i++)spots.push([gx+(i%2?3:-3),y+kh+5+i*2]);
+ if(G)spots.slice(0,n).forEach(([a,b])=>{const t={id:S.nid++,...monTok(G),x:a,y:b,hid:false,enter:0,dir:Math.PI/2,hp:G.hp,mhp:G.hp,royalg:1};delete t.cr;t.n='Royal guard';S.tokens.push(t)})}
+
+/* ---------- fog of war in the open world ---------- */
+function owFog(st){const ow=st.ow;ow.ex=ow.ex||{};const bk=k=>{const i=k.indexOf(',');if(i<1)return null;return Math.floor(+k.slice(0,i)/6)+','+Math.floor(+k.slice(i+1)/6)};
+ const H={get(o,k){if(k==='__owf')return true;if(k==='toJSON')return()=>({});if(typeof k!=='string')return undefined;const b=bk(k);return b&&ow.ex[b]?1:undefined},
+  set(o,k,v){const b=bk(String(k));if(b&&v)ow.ex[b]=1;return true},deleteProperty(o,k){return true},has(o,k){return!!H.get(o,k)},ownKeys(){return[]},getOwnPropertyDescriptor(){return undefined}};return new Proxy({},H)}
+function owSee(x,y,r){if(!S.ow)return;const ex=S.ow.ex=S.ow.ex||{};r=r||(S.sky==='night'?8:13);const b0=Math.floor(x/6),c0=Math.floor(y/6),R=Math.ceil(r/6);for(let j=-R;j<=R;j++)for(let i=-R;i<=R;i++){if((i*6)**2+(j*6)**2>(r+3)**2)continue;ex[(b0+i)+','+(c0+j)]=1}}
+function owSeeParty(){if(!S.ow)return;for(const t of S.tokens)if(t.h&&!t.dead&&!t.exit&&!t.hid)owSee(t.x,t.y)}
+
+/* ---------- townsfolk who walk, mingle and talk ---------- */
+var CIVSAY=['Fine weather for it.','Have you heard? Bandits on the north road again.','Mind your purse in the market.','The tavern ale is better than it looks.','My cousin swears he saw a dragon last week.','Spare a copper, friend?','Taxes again! Who can afford it?','Adventurers? We could use your sort.','Stay out of the sewers after dark.','The guards are jumpy tonight.','Fresh bread! Still warm!','They say the old mine is haunted.','Welcome, travellers!','The priests have been acting strange.','Watch where you step, the dead do not sleep well here.','I lost my cat. Grey, one ear. Seen it?'];
+function civLines(t){const tw=t.tw,js=(S.jobs||[]).filter(j=>j.town===tw&&j.st==='open');const a=[...CIVSAY,`Welcome to ${tw}!`];for(const j of js)a.push(`Word is ${j.giver} is looking for help: ${j.n}.`,`If you want coin, ${j.giver} pays ${j.gp} gold. Ask about "${j.n}".`);return a}
+function civList(){const out=[];for(const t of OWT){const d=OWTOWN.get(t.i);if(!d||!d.civ)continue;for(const c of d.civ)out.push(c)}return out}
+function civPos(c,T){const sl=4500,s=Math.floor(T/sl),f=(T%sl)/sl,tg=q=>{const key=c.id+':'+q;let v=CIVTG.get(key);if(v)return v;v=civTarget(c,q);CIVTG.set(key,v);if(CIVTG.size>6000)CIVTG.clear();return v};
+ const a=tg(s-1),b=tg(s),m=Math.min(1,f/.45);return{x:a[0]+(b[0]-a[0])*m,y:a[1]+(b[1]-a[1])*m,mv:m<1&&(a[0]!==b[0]||a[1]!==b[1]),s,talk:b[2]}}
+var CIVTG=new Map();
+function civTarget(c,s){const[hx,hy]=c.home,r=c.r||4;if(S.init&&S.init.on)return[hx,hy,0];
+ const h=S.tokens.find(o=>o.h&&!o.dead&&!o.exit&&!o.hid&&Math.abs(o.x-hx)<=10&&Math.abs(o.y-hy)<=10);
+ if(h&&c.k!=='guard'&&hsh(c.id,s,9)<.22){const sx=h.x+(hx<h.x?-1:1),sy=h.y+(hsh(c.id,s,10)<.5?0:1);if(passCell(sx,sy))return[sx,sy,1]}
+ const q=hsh(c.id,s,11)<.4?s-1:s;
+ for(let k=0;k<6;k++){const x=hx+Math.floor(hsh(c.id,q,12+k)*(2*r+1))-r,y=hy+Math.floor(hsh(c.id,q,30+k)*(2*r+1))-r,cc=S.cells[K(x,y)];if(cc&&cc.t==='floor'&&!cc.d&&cc.s!=='water')return[x,y,hsh(c.id,s,50)<.05?2:0]}return[hx,hy,0]}
+function civDraw(c,SX,SY,z,T,pl,x0,y0,x1,y1){if(!S.ow||z<6)return;const list=civList();if(!list.length)return;
+ for(const v of list){const[hx,hy]=v.home;if(hx<x0-12||hx>x1+12||hy<y0-12||hy>y1+12)continue;const p=civPos(v,T);if(p.x<x0-1||p.x>x1+1||p.y<y0-1||p.y>y1+1)continue;if(pl&&!S.fog[K(Math.round(p.x),Math.round(p.y))])continue;
+  const R=z/2,cx=SX(p.x)+R,cy=SY(p.y)+R;drawCreature(c,cx,cy,R*1.6,Math.PI/2+(p.mv?Math.sin(T/200+v.id)*.15:0),civAr(v),T+v.id*977,1,1,p.mv);
+  if(v.k==='guard'){c.font=`${Math.max(10,z*.38)}px ${EMO}`;c.textAlign='center';c.textBaseline='middle';c.fillText('🛡️',cx+R*.6,cy+R*.5)}
+  if(p.talk&&(T%4500)/4500>.45){const line=hpick(civLines(v),v.id,p.s,77);bubble(c,cx,cy-R*1.1,(v.n==='Townsfolk'?'':v.n+': ')+line,z)}}}
+function civAr(v){if(v.ar)return v.ar;const i=v.id,cl=['#7a4a2a','#3a5a8a','#8a3a3a','#4a6a3a','#6a4a7a','#8a7a4a','#5a5a5a','#2a4a4a'][i%8],o={cloth:v.k==='guard'?'#6a6a78':v.k==='keeper'?'#8a6a3a':cl,hair:['#2a1a10','#6b4423','#c8a060','#1a1a1a','#8a3a1a','#d8d0c0'][(i*7)%6]};if(v.k==='guard')o.wpn='sword';if(/priest|scholar/i.test(v.n))o.robe=1;
+ return v.ar={a:'biped',col:['#d9a47c','#c48a5c','#8a5a3a','#e8c4a0'][(i*3)%4],o}}
+function bubble(c,x,y,txt,z){c.save();const fs=Math.max(11,Math.min(16,z*.36));c.font=`600 ${fs}px "Alegreya Sans",sans-serif`;const words=String(txt).split(' '),lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(c.measureText(t).width>200&&cur){lines.push(cur);cur=w}else cur=t}lines.push(cur);
+ const w=Math.max(...lines.map(l=>c.measureText(l).width))+14,h=lines.length*(fs+2)+10,bx=x-w/2,by=y-h-8;c.fillStyle='rgba(255,252,240,.95)';c.strokeStyle='#2a1d10';c.lineWidth=1.5;c.beginPath();c.roundRect?c.roundRect(bx,by,w,h,8):c.rect(bx,by,w,h);c.fill();c.stroke();c.beginPath();c.moveTo(x-5,by+h);c.lineTo(x,by+h+7);c.lineTo(x+5,by+h);c.fill();
+ c.fillStyle='#2a1d10';c.textAlign='center';c.textBaseline='top';lines.forEach((l,i)=>c.fillText(l,x,by+5+i*(fs+2)));c.restore()}
+function civAt(qx,qy){if(!S.ow)return null;const T=now();for(const v of civList()){const[hx,hy]=v.home;if(Math.abs(hx-qx)>12||Math.abs(hy-qy)>12)continue;const p=civPos(v,T);if(Math.abs(p.x+.5-qx)<.7&&Math.abs(p.y+.5-qy)<.7)return{v,p}}return null}
+function civTalk(hit,dm){const v=hit.v,line=hpick(civLines(v),v.id,Math.floor(now()/4500),77);const who=v.n==='Townsfolk'?`A ${v.job||'townsperson'}`:v.n;
+ tvAsk(`${esc(who)}`,`"${esc(line)}"`,dm?[{t:'OK'},{t:'Make them a real character',fn:()=>{const m=v.k==='guard'?(MONI.guard||MONI.commoner):MONI.commoner;if(!m)return;undoPush();const t=mkMon(m,Math.round(hit.p.x),Math.round(hit.p.y),false,who);sel=t.id;v.gone=1;changed();renderSel();renderCard()}}]:[{t:'OK'}])}
+/* ---------- royalty looks royal ---------- */
+function drawCape(c,sx,sy,z,t,al){const R=t.s*z/2,cx=sx+R,cy=sy+R;c.save();c.globalAlpha=Math.max(0,al);const g=c.createLinearGradient(cx,cy-R,cx,cy+R*1.3);g.addColorStop(0,'#c0142a');g.addColorStop(1,'#6a0614');c.fillStyle=g;c.beginPath();c.moveTo(cx-R*.55,cy-R*.35);c.quadraticCurveTo(cx-R*1.05,cy+R*.6,cx-R*.75,cy+R*1.15);c.lineTo(cx+R*.75,cy+R*1.15);c.quadraticCurveTo(cx+R*1.05,cy+R*.6,cx+R*.55,cy-R*.35);c.closePath();c.fill();
+ c.fillStyle='#f4f0e6';c.fillRect(cx-R*.75,cy+R*1.08,R*1.5,R*.12);c.fillStyle='#1a1a1a';for(let i=0;i<5;i++)c.fillRect(cx-R*.65+i*R*.3,cy+R*1.1,R*.06,R*.08);c.restore()}
+function drawRegal(c,SX,SY,z,T,pl){for(const t of S.tokens){if(!t.regal||t.dead||t.exit)continue;if(pl&&(t.hid||!S.fog[K(t.x,t.y)]))continue;const R=t.s*z/2,d=disp.get(t.id)||t,cx=SX(d.x)+R,cy=SY(d.y)+R;
+ c.save();c.font=`${Math.max(12,R*1.1)}px ${EMO}`;c.textAlign='center';c.textBaseline='middle';c.shadowColor='rgba(255,210,80,.9)';c.shadowBlur=8+4*Math.sin(T/400);c.fillText('👑',cx,cy-R*.95);c.restore()}}
+function drawExtras(c,SX,SY,z,T,pl,x0,y0,x1,y1){try{civDraw(c,SX,SY,z,T,pl,x0,y0,x1,y1);drawRegal(c,SX,SY,z,T,pl)}catch(e){}}
+
+/* ---------- using things from the backpack ---------- */
+var USES=[[/potion of (superior |supreme |greater )?healing|healing potion/i,'heal','Drink'],[/potion|elixir|philter|tonic|draught/i,'potion','Drink'],[/ration|meat|jerky|bread|cheese|apple|fish|stew|pie|cake|sausage|ham\b|food|meal|fruit|egg|mutton|venison|chicken|nuts|berries|honey/i,'eat','Eat'],[/\bale\b|wine|mead|beer|whiskey|rum|spirits|brandy|waterskin|milk|tea\b/i,'drink','Drink'],[/bagpipes|lute|lyre|flute|pan ?flute|drum|horn|viol|shawm|dulcimer|harp|fiddle|trumpet|ocarina|instrument|mandolin/i,'play','Play'],[/shield/i,'shield',''],[/scroll/i,'scroll','Read'],[/torch|lantern|candle/i,'light','Light'],[/alchemist'?s fire|acid \(|vial of acid|holy water|bomb|caltrops|ball bearings/i,'throw','Throw'],[/./,'use','Use']];
+function useKind(n){for(const[rx,k,l]of USES)if(rx.test(n))return[k,l];return['use','Use']}
+function useLabel(it,h){const[k,l]=useKind(it.n);if(k==='shield')return it.off?'Ready shield':'Stow shield';if(k==='light'){const t=S.tokens.find(o=>o.h===h.id);return t&&t.lit?'Put out':'Light'}return l}
+function takeOne(h,i){const it=h.inv[i];if(!it)return;const m=/\((\d+)(?: [a-z]+)?\)\s*$/i.exec(it.n)||/^(\d+)\s+/.exec(it.n);if(m&&+m[1]>1){it.n=it.n.replace(m[0],m[0].replace(m[1],String(+m[1]-1)));return}h.inv.splice(i,1)}
+function useItem(hid,i){const h=heroOf(hid);if(!h||!h.inv||!h.inv[i])return;const it=h.inv[i],[k]=useKind(it.n),t=S.tokens.find(o=>o.h===hid),nm=esc(h.n),inm=esc(it.n.replace(/\s*\(\d+.*?\)\s*$/,''));let msg='',snd='';undoPush();
+ if(k==='heal'){const ex=/supreme/i.test(it.n)?'10d4+20':/superior/i.test(it.n)?'8d4+8':/greater/i.test(it.n)?'4d4+4':'2d4+2',r=rollDice(ex),v=r?r.total:4;const before=h.hp;h.hp=Math.min(h.mhp,h.hp+v);if(h.hp>0&&h.cond)h.cond=h.cond.filter(c=>c!=='Unconscious');takeOne(h,i);msg=`🧪 <b>${nm}</b> drinks ${inm} and heals <b>${h.hp-before}</b> HP`;snd='drink';if(t)fx('strike',{a:t.id,t:t.id,txt:'+'+(h.hp-before),col:'#5ad17a',rgb:'90,209,122'})}
+ else if(k==='potion'){takeOne(h,i);msg=`🧪 <b>${nm}</b> drinks ${inm}`;snd='drink'}
+ else if(k==='eat'){takeOne(h,i);const b=h.hp;if(h.hp<h.mhp)h.hp=Math.min(h.mhp,h.hp+1);msg=`🍖 <b>${nm}</b> eats ${inm}${h.hp>b?' and feels a little better (+1 HP)':''}`;snd='eat'}
+ else if(k==='drink'){if(!/waterskin/i.test(it.n))takeOne(h,i);msg=`🍺 <b>${nm}</b> drinks ${inm}`;snd='drink'}
+ else if(k==='play'){msg=`🎵 <b>${nm}</b> plays the ${inm.toLowerCase()}`;snd=/bagpipe/i.test(it.n)?'bagpipes':/drum/i.test(it.n)?'drum':/horn|trumpet/i.test(it.n)?'horn':/flute|ocarina|shawm/i.test(it.n)?'flute':'lute'}
+ else if(k==='shield'){if(it.off){delete it.off;h.ac=(h.ac||10)+2;msg=`🛡️ <b>${nm}</b> raises a shield (AC ${h.ac})`}else{it.off=1;h.ac=(h.ac||12)-2;msg=`🛡️ <b>${nm}</b> stows the shield (AC ${h.ac})`}snd='clank'}
+ else if(k==='scroll'){const sp=/scroll of (.+)/i.exec(it.n);takeOne(h,i);msg=`📜 <b>${nm}</b> reads ${sp?'a scroll of <b>'+esc(sp[1])+'</b>':inm}. The scroll crumbles to dust.`;snd='magic'}
+ else if(k==='light'){if(t){if(t.lit){delete t.lit;msg=`🕯️ <b>${nm}</b> puts out the ${inm.toLowerCase()}`}else{t.lit=1;if(/torch|candle/i.test(it.n)&&!/lantern/i.test(it.n))takeOne(h,i);msg=`🔥 <b>${nm}</b> lights a ${inm.toLowerCase()}`}}snd='fire'}
+ else if(k==='throw'){takeOne(h,i);msg=`💥 <b>${nm}</b> throws ${inm}`;snd='clank'}
+ else msg=`✨ <b>${nm}</b> uses ${inm}`;
+ fx('use',{h:msg,snd});if(sheetId)renderSheet&&renderSheet();changed();renderHeroes&&renderHeroes()}
+var AC_=null;function playSnd(k){try{AC_=AC_||new(window.AudioContext||window.webkitAudioContext)();const a=AC_,t0=a.currentTime+.02,out=a.createGain();out.gain.value=.18;out.connect(a.destination);
+ const tone=(f,st,d,type,v=1)=>{const o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t0+st);g.gain.linearRampToValueAtTime(v,t0+st+.02);g.gain.exponentialRampToValueAtTime(.001,t0+st+d);o.connect(g);g.connect(out);o.start(t0+st);o.stop(t0+st+d+.05)};
+ const noise=(st,d,v=1,hp=800)=>{const b=a.createBuffer(1,a.sampleRate*d,a.sampleRate),q=b.getChannelData(0);for(let i=0;i<q.length;i++)q[i]=(Math.random()*2-1)*(1-i/q.length);const s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();f.type='highpass';f.frequency.value=hp;g.gain.value=v;s.buffer=b;s.connect(f);f.connect(g);g.connect(out);s.start(t0+st)};
+ const mel=(ns,dur,type,v)=>ns.forEach((n,i)=>tone(440*Math.pow(2,(n-9)/12),i*dur,dur*1.1,type,v));
+ if(k==='bagpipes'){tone(110,0,3.2,'sawtooth',.35);tone(165,0,3.2,'sawtooth',.25);mel([12,14,16,19,16,14,12,9,12],.33,'sawtooth',.5)}
+ else if(k==='lute')mel([12,16,19,24,19,16,14,12],.22,'triangle',.9);
+ else if(k==='flute')mel([19,21,23,24,23,21,19,16],.28,'sine',.8);
+ else if(k==='horn')mel([7,7,12,12,7],.4,'square',.35);
+ else if(k==='drum')for(let i=0;i<8;i++)noise(i*.25,.15,i%2?.6:1,120);
+ else if(k==='drink'){for(let i=0;i<5;i++)tone(300+Math.random()*400,i*.09,.08,'sine',.6)}
+ else if(k==='eat')for(let i=0;i<4;i++)noise(i*.18,.08,.7,2000);
+ else if(k==='magic')mel([24,28,31,36],.1,'sine',.6);
+ else if(k==='clank')noise(0,.25,.8,2500);
+ else if(k==='fire')noise(0,.6,.4,400)}catch(e){}}
+
+document.addEventListener('click',e=>{const b=e.target.closest('[data-hu]');if(!b)return;e.stopPropagation();e.preventDefault();const[hid,i]=b.dataset.hu.split(':').map(Number);sendUp('pitem',{act:'use',hid,i})},true);
 /* ---------- boot ---------- */
 function starter(){
  S=blank();
