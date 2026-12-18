@@ -462,6 +462,7 @@ body.tv #shopdlg{position:absolute}
   <section data-tab="play">
    <h2>Look of the land</h2>
    <p>Outdoor maps take their ground from where they are on your world map. Change it here for the map you are on.</p>
+   <div class="row"><button class="b pri" id="owgo">🚶 Walk the open world</button></div>
    <div class="row"><label>This area <select id="areak"><option value="">Automatic</option><option value="grass">Grassland</option><option value="forest">Forest</option><option value="snow">Snow and ice</option><option value="desert">Desert</option><option value="mountain">Mountains</option><option value="swamp">Swamp</option><option value="coast">Coast and water</option><option value="volcano">Volcano</option><option value="cave">Cave</option></select></label>
    <label>Season <select id="seasonk"><option value="">Summer</option><option value="spring">Spring</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label></div>
   </section>
@@ -1043,7 +1044,7 @@ function post(m){m.id=Math.random().toString(36).slice(2);seen.add(m.id);try{bc&
 let saveT=0,uiQ=false;
 function changed(){
  try{for(const h of S.heroes||[])normPurse(h)}catch(e){}
- try{if(!IS_PLAY&&!IS_TV)jobCheck()}catch(e){}
+ try{if(!IS_PLAY&&!IS_TV){jobCheck();owSyncDoors()}}catch(e){}
  if(IS_CODM)coQueue();
  if(bgLive&&S===bgLive.S)liveDirty=true;else editDirty=true;
  if(!saveT)saveT=setTimeout(()=>{saveT=0;if(editDirty){editDirty=false;try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){if(!window.__fullWarn){window.__fullWarn=1;toast('Browser storage is full, so changes may not be saved. Remove a map picture or an old map.')}}if(!bgLive){if(!hold)pushTV();liveSync()}}if(liveDirty){liveDirty=false;if(bgLive)saveMapState(bgLive.id,bgLive.S);pushTV()}},120);
@@ -1472,7 +1473,7 @@ const MK=campKey('dmtable-maps'),CAMP=['heroes','lib','variants','monOv','monImg
 function mapsGet(){try{return JSON.parse(localStorage.getItem(MK))||[]}catch(e){return[]}}
 function mapsSet(a){try{localStorage.setItem(MK,JSON.stringify(a))}catch(e){}}
 function ensureMaps(){let a=mapsGet(),c=null;try{c=localStorage.getItem(MK+'-cur')}catch(e){}if(!a.length){a=[{id:'m'+Date.now(),n:'Map 1'}];mapsSet(a)}if(!a.find(m=>m.id===c)){c=a[0].id;try{localStorage.setItem(MK+'-cur',c)}catch(e){}}return{a,c}}
-function fixNid(){const ok=id=>id<1e9;S.nid=Math.max(S.nid&&S.nid<1e9?S.nid:1,...(S.heroes||[]).filter(h=>ok(h.id)).map(h=>h.id+1),...S.tokens.filter(t=>ok(t.id)).map(t=>t.id+1),1);if(IS_CODM)S.nid=Math.max(S.nid,coN)}
+function fixNid(){fixOpen(S);const ok=id=>id<1e9;S.nid=Math.max(S.nid&&S.nid<1e9?S.nid:1,...(S.heroes||[]).filter(h=>ok(h.id)).map(h=>h.id+1),...S.tokens.filter(t=>ok(t.id)).map(t=>t.id+1),1);if(IS_CODM)S.nid=Math.max(S.nid,coN)}
 function switchMap(id,fresh,copyFrom){const{a,c}=ensureMaps();if(bgLive&&id===bgLive.id&&!fresh)return exitBg();if(id===c&&!fresh)return;
  try{localStorage.setItem(campKey('dmtable-map-')+c,JSON.stringify(S))}catch(e){return toast('Browser storage is full. Remove a map picture or an old map first.')}
  let ns=null;if(copyFrom)ns=JSON.parse(JSON.stringify(S));else if(!fresh)try{ns=JSON.parse(localStorage.getItem(campKey('dmtable-map-')+id))}catch(e){}
@@ -1635,6 +1636,7 @@ function reachMap(t){const steps=Math.min(S.world?30:1e9,Math.floor(moveLeft(t)/
 function trapOn(t,x,y){return S.tokens.find(o=>o.trap&&o.trap.armed&&o.x>=x&&o.x<x+t.s&&o.y>=y&&o.y<y+t.s)}
 function goTo(t,x,y,quiet){if(t.caged){if(!quiet)toast(`${t.n} is stuck and can't move`);return false}
  if(S.world)return worldGo(t,x,y,quiet);
+ if(S.ow&&!(S.init&&S.init.on)&&Math.max(Math.abs(x-t.x),Math.abs(y-t.y))>6)return owTravel(t,x,y,quiet);
  const R=reachMap(t),k=K(x,y);if(!R.dist.has(k)||R.occ.has(k)||k===K(t.x,t.y)){if(!quiet)toast(moveLeft(t)<5?`${t.n} has no movement left this turn`:`${t.n} can't reach that square (${moveLeft(t)} ft of movement left)`);return false}
  const path=[];for(let c=k;c;c=R.prev.get(c)){const[a,b]=P(c);path.unshift([a,b])}
  let stop=path.length-1;for(let i=1;i<path.length;i++)if(trapOn(t,path[i][0],path[i][1])){stop=i;break}
@@ -1695,9 +1697,11 @@ const TEMPLATES=[
  {id:'village',n:'Village of Brindlewood',d:'An open town: tavern, smithy, market, chapel, houses, graveyard, guards, and bandits waiting in the woods.'},
  {id:'wild',n:'Thornwood Vale',d:'Outdoors in daylight: a winding road, a river and bridge, forests, an inn, a ruined watchtower with a cellar ladder, bandits, wolves and a goblin cave.'},
  {id:'peak',n:"Dragon's Peak",d:'A mountain lair: kobold barracks, armory, spider tunnels, a chasm, a portal and an adult red dragon on its hoard.'},
+ {id:'open',n:'Your world, walk everywhere',d:'One huge walkable map of your whole land: every town built in place, roads between them, forests, mountains, deserts, snow and sea. Walk anywhere; caves and ruins wait off the roads.'},
  {id:'world',n:'Your world',d:'The whole map of Bymor, Cyenor, Enarion, Rivellon and Derbreak with 228 towns, cities and landmarks from your notes. Tap a town to read about it, shop there, or build a full town and walk in.'}];
 function tplBuild(id){
  if(id==='world')return buildWorld();
+ if(id==='open')return buildOpen();
  const P=n=>PRESETS.find(p=>p.n===n),place=(n,x,y,over,o)=>{const p=P(n);const m=mat(over?{...p,...over}:p);return stamp(m,x,y,(o&&o.name)||n,true,true,o&&o.force)};
  const ROOMS={};let pass=null;
  const carve=(x,y,st,doorOk)=>{const k=K(x,y),ex=S.cells[k];if(ex&&ex.t!=='wall')return;S.cells[k]={t:ex&&doorOk?'door':'floor',s:st,r:pass}};
@@ -1779,8 +1783,8 @@ function tplBuild(id){
  const first=id==='wild'?{x:10,y:30,w:30,h:14}:S.rooms.find(r=>r.n!=='Passages');if(first){const cols=visCols();S.tv.x=Math.round(first.x+first.w/2-cols/2);S.tv.y=Math.round(first.y+first.h/2-visRows()/2)}
  const mx=Math.min(...S.rooms.map(r=>r.x)),my=Math.min(...S.rooms.map(r=>r.y));cam={x:mx-2,y:my-2,z:14};
 }
-function newFromTemplate(id){const t=TEMPLATES.find(x=>x.id===id);if(!t)return;if(id==='world'&&!worldOK())return toast('Type your world PIN first.');if(id==='world'&&(!WORLD||!WORLD.full)){toast('Loading your world…');return loadWorld(()=>newFromTemplate(id))}if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');
- const a=mapsGet(),mid='m'+Date.now();a.push(id==='world'?{id:mid,n:t.n,g:'world'}:{id:mid,n:t.n});mapsSet(a);switchMap(mid,true);tplBuild(id);fixNid();changed();renderUI();renderMaps();toast(`${t.n} is ready. Everything starts hidden except the starting area.`)}
+function newFromTemplate(id){const t=TEMPLATES.find(x=>x.id===id);if(!t)return;if((id==='world'||id==='open')&&!worldOK())return toast('Type your world PIN first.');if((id==='world'||id==='open')&&(!WORLD||!WORLD.full)){toast('Loading your world…');return loadWorld(()=>newFromTemplate(id))}if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');
+ const a=mapsGet(),mid='m'+Date.now();a.push(id==='world'?{id:mid,n:t.n,g:'world'}:id==='open'?{id:mid,n:'Open world',g:'world',ow:1}:{id:mid,n:t.n});mapsSet(a);switchMap(mid,true);tplBuild(id);fixNid();changed();renderUI();renderMaps();toast(`${t.n} is ready. Everything starts hidden except the starting area.`)}
 /* ---------- morale and knockouts ---------- */
 function afterHurt(t,before){if(t.h){const h=heroOf(t.h);if(h&&h.hp===0){h.cond=h.cond||[];if(!h.cond.includes('Unconscious'))h.cond.push('Unconscious');h.ds=h.ds||{s:0,f:0}}return}
  const m=monOf(t),mx=t.mhp||(m?effM(t,m).mhp:0);if(!mx)return;
@@ -1823,7 +1827,7 @@ function prevAspect(){const el=$('#prev');if(el)el.style.aspectRatio=(S.tv.rot||
 function applyRot(){if(!IS_TV||IS_PLAY)return;const w=$('#tvwrap');w.classList.remove('rot1','rot2','rot3');if(S.tv.rot)w.classList.add('rot'+S.tv.rot)}
 function setTab(t){document.querySelectorAll('aside section[data-tab]').forEach(x=>x.classList.toggle('on',x.dataset.tab===t));document.querySelectorAll('#stabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));try{localStorage.setItem('dmtable-tab',t)}catch(e){}}
 function renderCC(){const el=$('#cclist');if(!el)return;if(el.contains(document.activeElement)&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;const open=[...el.querySelectorAll('details[open]')].map(d=>d.dataset.cc);el.innerHTML=ccHTML();open.forEach(i=>{const d=el.querySelector(`[data-cc="${i}"]`);if(d)d.open=true})}
-function renderTpls(){const el=$('#tpls');if(el)el.innerHTML=TEMPLATES.filter(t=>t.id!=='world'||worldOK()).map(t=>`<button class="tpl" data-tpl="${t.id}"><b>${esc(t.n)}</b><span>${esc(t.d)}</span></button>`).join('')}
+function renderTpls(){const el=$('#tpls');if(el)el.innerHTML=TEMPLATES.filter(t=>!['world','open'].includes(t.id)||worldOK()).map(t=>`<button class="tpl" data-tpl="${t.id}"><b>${esc(t.n)}</b><span>${esc(t.d)}</span></button>`).join('')}
 /* ---------- textures ---------- */
 const TEX={},SHD={},PAT=new WeakMap();let BG=null;
 const LIGHTS={'🕯️':.8,'🔥':1.3,'🌋':1.6};
@@ -1922,8 +1926,8 @@ function draw0(cv,mode,vp){
  const SX=x=>(x-ox)*z,SY=y=>(y-oy)*z;
  c.save();
  if(T<shakeUntil&&!RM){const a=z*.25*((shakeUntil-T)/700);c.translate((Math.random()-.5)*a,(Math.random()-.5)*a)}
- if(S.world)drawWorld(c,SX,SY,z);const bgI=S.world?null:(areaBG(S))||(S.sky&&BGO?BGO:BG);if(bgI){const PM=bgI===BG?PAT:bgI===BGO?PATO:(bgI.__pm||(bgI.__pm=new WeakMap()));let pt=PM.get(c);if(!pt){pt=c.createPattern(bgI,'repeat');PM.set(c,pt)}try{pt.setTransform(new DOMMatrix([z/64,0,0,z/64,-ox*z,-oy*z]))}catch(e){}c.fillStyle=pt;c.fillRect(-60,-60,W+120,H+120)}
- const x0=ox-1,y0=oy-1,x1=ox+W/z+1,y1=oy+H/z+1,lights=[],INDK=S.sky==='day'?'rgba(0,0,0,.3)':S.sky==='dusk'?'rgba(0,0,0,.18)':'';TREES.length=0;
+ if(S.world)drawWorld(c,SX,SY,z);if(S.ow)drawOW(c,SX,SY,z,W,H,ox,oy);const bgI=S.world||S.ow?null:(areaBG(S))||(S.sky&&BGO?BGO:BG);if(bgI){const PM=bgI===BG?PAT:bgI===BGO?PATO:(bgI.__pm||(bgI.__pm=new WeakMap()));let pt=PM.get(c);if(!pt){pt=c.createPattern(bgI,'repeat');PM.set(c,pt)}try{pt.setTransform(new DOMMatrix([z/64,0,0,z/64,-ox*z,-oy*z]))}catch(e){}c.fillStyle=pt;c.fillRect(-60,-60,W+120,H+120)}
+ const x0=ox-1,y0=oy-1,x1=ox+W/z+1,y1=oy+H/z+1,lights=[],INDK=S.sky==='day'?'rgba(0,0,0,.3)':S.sky==='dusk'?'rgba(0,0,0,.18)':'';TREES.length=0;if(S.ow)owView(x0,y0,x1,y1,z);
  for(const k in S.cells){const[x,y]=P(k);if(x<x0-4||x>x1+4||y<y0-4||y>y1+4)continue;if(pl&&!S.fog[k])continue;const o=S.cells[k];if(o.d&&LIGHTS[o.d])lights.push([x+.5,y+.5,LIGHTS[o.d]]);if(x<x0||x>x1||y<y0||y>y1)continue;cell(c,o,x,y,SX(x),SY(y),z);if(INDK&&o.t!=='wall'&&!OUTS.has(o.s)){c.fillStyle=INDK;c.fillRect(SX(x),SY(y),z+.6,z+.6)}}
  for(const t of S.tokens)if(t.e==='🔥'&&!t.dead&&!(pl&&(t.hid||!S.fog[K(t.x,t.y)])))lights.push([t.x+t.s/2,t.y+t.s/2,1.3*t.s]);
  drawTrees(c,T);zoneLights(lights,pl);skyTint(c,W,H,pl);
@@ -2035,7 +2039,7 @@ function draw0(cv,mode,vp){
 }
 let last=now();
 function frame(){
- try{fixWorld(S);if(bgLive)fixWorld(bgLive.S);tvShopCheck();handoutCheck()}catch(e){}
+ try{fixWorld(S);fixOpen(S);if(bgLive){fixWorld(bgLive.S);fixOpen(bgLive.S)}tvShopCheck();handoutCheck()}catch(e){}
  const T=now(),dt=Math.min(.05,(T-last)/1000);last=T;
  for(const t of S.tokens){const d=disp.get(t.id);if(!d){disp.set(t.id,{x:t.x,y:t.y});continue}const k=Math.min(1,dt*9);d.x+=(t.x-d.x)*k;d.y+=(t.y-d.y)*k}
  for(const t of S.tokens){const b=t.breath;if(!b||(t.hid&&IS_TV)||T-b.at>1800)continue;const pk=palOf(t,b),sh=b.shape||'cone',age=T-b.at,cx=t.x+t.s/2,cy=t.y+t.s/2,n=Math.round(dt*170*(age<1450?1:.25));
@@ -2222,7 +2226,7 @@ function renderCard(){
  if(t.id!==cardId){cardId=t.id;cardLog=[]}
  if(t.trap){const key=JSON.stringify(['t',t.trap,t.n]);if(key===cardKey&&!card.hidden)return;cardKey=key;card.hidden=false;const def=TRAPS.find(x=>x.k===t.trap.k)||{};
   card.innerHTML=`<div class="ch"><div><b>${esc(t.e+' '+t.n)}</b><small>${t.trap.armed?'Armed. Players can\'t see it.':'Sprung'}</small></div><button data-c="close" aria-label="Close">×</button></div><p>${esc(def.info||'')}</p><div class="row2">${t.trap.armed?'':'<button data-c="rearm">Re-arm it</button>'}<button data-c="tdel">Remove trap</button></div>`;return}
- if(t.link&&t.link.k==='town'&&(t.place||t.site)){if(!WORLD)loadWorld(()=>{cardKey='';renderCard()});const key=JSON.stringify(['town',t.id,t.link,t.site,!!WORLD,JSON.stringify(S.jobs||[])]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;card.innerHTML=t.site?siteCardHTML(t):townCardHTML(t);return}
+ if(((t.link&&t.link.k==='town')||t.sign)&&(t.place||t.site)){if(!WORLD)loadWorld(()=>{cardKey='';renderCard()});const key=JSON.stringify(['town',t.id,t.link,t.site,!!WORLD,JSON.stringify(S.jobs||[])]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;card.innerHTML=t.site?siteCardHTML(t):townCardHTML(t);return}
  if(t.link){const key=JSON.stringify(['l',t.link,t.n,mapsGet().length,linkToks().length]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;
   const here=linkToks().filter(o=>o!==t),cur=sMapId(),maps=mapsGet().filter(m=>m.id!==cur),v=t.link.map&&t.link.map!==cur?'m:'+t.link.map+(t.link.to?':'+t.link.to:''):t.link.to?'t:'+t.link.to:'';
   card.innerHTML=`<div class="ch"><div><b>${esc(t.n)}</b><small>${t.link.k==='portal'?'Portal':/^s/.test(t.link.k)?'Stairs':'Ladder'}</small></div><button data-c="close" aria-label="Close">×</button></div><label class="note">Leads to <select data-c="lto"><option value="">Nowhere yet</option>${here.length?`<optgroup label="On this map">${here.map(o=>`<option value="t:${o.id}"${v==='t:'+o.id?' selected':''}>${esc(o.n)}${roomOfTok(o)?' in '+esc(roomOfTok(o)):''}</option>`).join('')}</optgroup>`:''}${maps.map(m=>{const ls=otherLinks(m.id);return`<optgroup label="${esc(m.n)}">${ls.map(o=>`<option value="m:${esc(m.id)}:${o.id}"${v==='m:'+m.id+':'+o.id?' selected':''}>${esc(o.n)}${o.room?' in '+esc(o.room):''}</option>`).join('')}<option value="m:${esc(m.id)}"${v==='m:'+m.id?' selected':''}>${esc(m.n)}: ${ls.length?'any matching spot':'its first room'}</option></optgroup>`}).join('')}</select></label><label class="note"><input type="checkbox" data-c="lparty"${t.link.party?' checked':''}> The whole party goes together</label><p class="mut">When a hero steps on it, ${t.link.party?'the whole party '+esc(LVERB[t.link.k]||'goes through'):'only that hero '+esc(LVERB[t.link.k]||'goes through')+'. The rest stay until they step on it too'}.${t.link.map?' On another map they arrive at its matching ladder, stairs or portal, or in its first room.':''}</p><label class="note">Name <input data-c="lname" value="${esc(t.n)}"></label><div class="row2"><button data-c="lgo">Send the party now</button>${v.startsWith('t:')||/^m:[^:]+:\d+$/.test(v)?'<button data-c="lback">Link both ways</button>':''}</div>`;return}
@@ -2618,7 +2622,7 @@ const LVERB={town:'sets off',portal:'steps into the portal',up:'climbs the ladde
 function linkToks(st){return(st||S).tokens.filter(t=>t.link)}
 function autoLink(t){const o=linkToks().filter(x=>x!==t&&x.link.k===LOPP[t.link.k]&&!x.link.to&&!x.link.map);if(o.length===1){o[0].link.to=t.id;t.link.to=o[0].id;toast(`Linked to ${o[0].n}. Change it on its card.`)}}
 function linkCheck(t){if(!t||!t.h||t.trav||S.world)return;const L=S.tokens.find(o=>o.link&&!o.hid&&o.x===t.x&&o.y===t.y);if(L)travel(L,t)}
-function travel(L,who,all){const lk=L.link;let tg=null;if(lk.map&&lk.map!==sMapId())tg={map:lk.map,tid:lk.to||null};else{const o=S.tokens.find(x=>x.id===lk.to&&x.link);if(o)tg={tok:o}}
+function travel(L,who,all){const lk=L.link;if(S.ow&&lk.k==='town')lk.party=true;if(lk.k==='town'&&!lk.map&&!S.world&&(L.site||L.place)&&!IS_PLAY&&!IS_TV){if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');if(!buildTown(L))return}let tg=null;if(lk.map&&lk.map!==sMapId())tg={map:lk.map,tid:lk.to||null};else{const o=S.tokens.find(x=>x.id===lk.to&&x.link);if(o)tg={tok:o}}
  if(!tg){toast(`${L.n} doesn't lead anywhere yet. Pick where it goes on its card.`);return}
  const allH=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit&&!t.hid),party=!!(all||lk.party||!who),hs=party?allH:[who],rest=allH.filter(t=>!hs.includes(t)),solo=!party&&rest.length>0,T0=now();hs.forEach(t=>{t.trav={at:T0,k:lk.k,x:L.x,y:L.y};delete t.arr;delete t.walk});
  fx('travel',{k:lk.k,x:L.x,y:L.y,h:`<b>${esc(who?who.n:'The party')} ${LVERB[lk.k]||'goes through'}</b><small>${solo?'Alone. The others stay here'+(tg.map?'. They are now on '+esc(mapName(tg.map)):'')+'.':'The party follows'+(tg.map?' to '+esc(mapName(tg.map)):'')+'.'}</small>`});changed();
@@ -3419,7 +3423,7 @@ function townInfo(p){const L=[];if(p.size||p.pop)L.push(`${p.size||''}${p.pop?' 
 function townCardHTML(t){const p=worldPlace(t.place);if(!p)return`<div class="ch"><div><b>${esc(t.n)}</b><small>Loading…</small></div><button data-c="close" aria-label="Close">×</button></div>`;
  const chips=a=>(a||[]).map(x=>`<span class="tchip">${esc(x)}</span>`).join('');
  return`<div class="ch"><div><b>${esc(t.e)} ${esc(p.n)}</b><small>${esc([p.size||({capital:'Great city',city:'City',town:'Town',site:'Landmark',region:'Region'}[p.k]),p.c,p.pop?'population '+p.pop.toLocaleString():''].filter(Boolean).join(' · '))}</small></div><button data-c="close" aria-label="Close">×</button></div>
- ${p.k==='region'?'':`<div class="row2"><button data-c="tgo" class="pri">${t.link.map?'Take the party into '+esc(p.n):'Build '+esc(p.n)+' and go in'}</button><button data-c="tbuild">${t.link.map?'Rebuild the town map':'Build the town map only'}</button></div>`}
+ ${S.world?'<div class="row2"><button data-c="owwalk" class="pri">🚶 Walk around here in the open world</button></div>':''}${p.k==='region'||t.sign?'':`<div class="row2"><button data-c="tgo" class="pri">${t.link.map?'Take the party into '+esc(p.n):'Build '+esc(p.n)+' and go in'}</button><button data-c="tbuild">${t.link.map?'Rebuild the town map':'Build the town map only'}</button></div>`}
  ${p.races?`<p class="mut">${p.races.map(r=>`${esc(r[0])} ${Math.round(r[1]*100)}%`).join(' · ')}</p>`:''}
  ${(p.am||p.uq||p.ft)?`<h4>Places in ${esc(p.n)}</h4><div class="tchips">${chips(p.am)}${chips(p.uq)}${chips(p.ft)}</div>`:''}
  ${(()=>{const ppl=townNPCs(p),qn=new Set((WORLD.quests||[]).map(q=>q.n.toLowerCase())),rest=(p.npc||[]).filter(n=>!npcByName(n)&&!qn.has(String(n).toLowerCase()));return(ppl.length?`<h4>People in ${esc(p.n)}</h4>${ppl.map(npcDetails).join('')}`:'')+(rest.length?`<h4>Also listed</h4><div class="tchips">${chips(rest)}</div>`:'')})()}
@@ -3474,9 +3478,9 @@ function genTown(p,worldId,pinId){const pop=p.pop||(p.k==='site'?100:400),big=po
  reveal(Object.keys(S.cells),1);S.tv.zoom=1;S.tv.x=Math.round(cx-visCols()/2);S.tv.y=Math.round(cy-visRows()/2);return gates[0]}
 function buildTown(pin){const p=pin.place?worldPlace(pin.place):null;if(!p&&!pin.site){toast('No details for this place yet');return null}const nm=p?p.n:pin.site.n;
  const worldId=sMapId(),a=mapsGet();let mid=pin.link.map&&a.some(m=>m.id===pin.link.map)?pin.link.map:null;if(!mid){mid='m'+Date.now()+Math.floor(Math.random()*999);a.push({id:mid,n:nm,g:(a.find(m=>m.id===worldId)||{}).g||'world'});mapsSet(a)}
- const keep=S,st=Object.assign(blank(),{});campaignFrom(keep,st);S=st;let gate=null;try{fixNid();gate=pin.site?(pin.site.th==='wild'?genWild(pin.site,worldId,pin.id):genSite(pin.site,worldId,pin.id)):siteTheme(p)?genSite({th:siteTheme(p),n:p.n,lvl:partyLvl(),info:townInfo(p),ter:terrainNear(p.n)},worldId,pin.id):genTown(p,worldId,pin.id);fixNid()}finally{S=keep}if(pin.site&&pin.site.job){const j=jobById(pin.site.job);if(j)j.map=mid}
+ const keep=S,st=Object.assign(blank(),{});campaignFrom(keep,st);S=st;let gate=null;try{fixNid();gate=pin.site?(pin.site.th==='wild'?genWild(pin.site,worldId,pin.id):genSite(pin.site,worldId,pin.id)):siteTheme(p)?genSite({th:siteTheme(p),n:p.n,lvl:partyLvl(),info:townInfo(p),ter:terrainNear(p.n)},worldId,pin.id):genTown(p,worldId,pin.id);fixNid()}finally{S=keep}if(pin.site&&pin.site.job){const j=jobById(pin.site.job);if(j){j.map=mid;j.gate=gate?gate.id:null}}
  saveMapState(mid,st);pin.link.map=mid;pin.link.to=gate?gate.id:null;changed();renderMaps();return mid}
-function enterTown(pin){if(!S.world)return toast('Go back to the world map first.');if(!pin.link.map&&!buildTown(pin))return;const h=S.tokens.find(o=>o.h&&!o.dead&&!o.exit&&!o.hid);if(!h){switchMap(pin.link.map);toast(`Now editing ${pin.place||pin.site.n}. Put the party on the map from the Players tab.`);return}
+function enterTown(pin){if(!S.world&&!S.ow)return toast('Go back to the world map first.');if(!pin.link.map&&!buildTown(pin))return;const h=S.tokens.find(o=>o.h&&!o.dead&&!o.exit&&!o.hid);if(!h){switchMap(pin.link.map);toast(`Now editing ${pin.place||pin.site.n}. Put the party on the map from the Players tab.`);return}
  h.x=pin.x;h.y=pin.y;travel(pin,h,true)}
 
 function townTV(pin){if(pin.site)return siteTV(pin);const show=()=>{const p=worldPlace(pin.place);if(!p)return;const L=[];if(p.size||p.pop)L.push(esc([p.size,p.c,p.pop?'population '+p.pop.toLocaleString():''].filter(Boolean).join(' · ')));if(p.races)L.push(esc(p.races.map(r=>`${r[0]} ${Math.round(r[1]*100)}%`).join(', ')));const pl=[...(p.am||[]),...(p.uq||[]),...(p.ft||[])];if(pl.length)L.push('<b>Places:</b> '+esc(pl.join(', ')));if(p.tr&&p.tr.length)L.push('<b>Travel:</b> '+esc(p.tr.map(r=>`${r[0]} ${r[1]} day${r[1]===1?'':'s'}`).join(', ')));
@@ -3488,7 +3492,7 @@ if(!IS_TV){
   if(c==='oshop'){undoPush();t.shop={type:shopTypeOf(t.n)||'general',town:''};t.obj=1;cardKey='';changed();renderCard();renderSel();return}
   if(c==='shopen'&&t.shop){openShop({...t.shop,b:t.shop.b||(t.n!=='Shop counter'?t.n:'')});return}
   if(c==='shtv'&&t.shop){if(S.shop&&S.shop.t){S.shop=null;toast('Shop closed for the players')}else{S.shop={...t.shop,b:t.shop.b||(t.n!=='Shop counter'?t.n:''),t:Date.now()};toast('The players see the shop now')}cardKey='';changed();renderCard();renderShopUI();return}
-  if(t.link&&t.link.k==='town'&&(t.place||t.site)){
+  if(((t.link&&t.link.k==='town')||t.sign)&&(t.place||t.site)){
    if(jobBtn(c,b,t))return;
    if(c==='tgo'){if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');enterTown(t);return}
    if(c==='tbuild'){if(!MON.length)return toast('Monsters are still loading. Try again in a moment.');if(buildTown(t)){cardKey='';renderCard();toast(`${t.place} is built. It's in your Maps list too.`)}return}
@@ -3509,7 +3513,8 @@ if(!IS_TV){
  $('#encrate').addEventListener('change',e=>{S.encRate=+e.target.value;changed()});
  $('#areak').addEventListener('change',e=>{undoPush();S.bgk=e.target.value||null;regroundArea();changed()});
  $('#seasonk').addEventListener('change',e=>{undoPush();S.season=e.target.value||null;regroundArea();changed()});
- setInterval(()=>{const a=$('#areak'),b=$('#seasonk');if(a&&document.activeElement!==a)a.value=S.bgk||'';if(b&&document.activeElement!==b)b.value=S.season||''},1500);
+ $('#owgo').addEventListener('click',owBtn);
+ setInterval(()=>{const ob=$('#owgo');if(ob)ob.textContent=S.ow?'🗺️ Fast travel: the world map':S.world?'🚶 Walk the open world from the party':'🚶 Walk the open world';const a=$('#areak'),b=$('#seasonk');if(a&&document.activeElement!==a)a.value=S.bgk||'';if(b&&document.activeElement!==b)b.value=S.season||''},1500);
  document.addEventListener('click',e=>{const b=e.target.closest('[data-jb]');if(!b)return;const[a,id]=b.dataset.jb.split(':');jobAct(a,id)});
  $('#wpingo').addEventListener('click',async()=>{const v=$('#wpin').value.trim();if(!/^\d{4}$/.test(v))return toast('The PIN is 4 digits');try{const d=await decWorld(v);try{localStorage.setItem('tm-wpin',v)}catch(e){}WORLD=d;WORLD.full=1;loadWorld.p=Promise.resolve();$('#wpin').value='';renderTpls();renderMaps();renderWpin();renderQuestUI();toast('Your world is unlocked on this device')}catch(e){toast('That PIN is not right')}});
  $('#wpinlock').addEventListener('click',()=>{try{localStorage.removeItem('tm-wpin')}catch(e){}WORLD=null;loadWorld.p=null;renderTpls();renderMaps();renderWpin();toast('Your world is hidden on this device again')});
@@ -3656,10 +3661,10 @@ var FOEW={camp:'bandits',cave:'creatures in the dark',ruin:'raiders',crypt:'rest
 var FIRSTN=['Ada','Bram','Cora','Dain','Elsa','Finn','Greta','Hal','Ilsa','Jory','Kara','Lem','Mara','Ned','Orla','Pell','Rosa','Sven','Tilda','Ulric','Vera','Wynn'];
 function jobById(id){return(S.jobs||[]).find(j=>j.id===id)}
 function pinOf(name){return S.tokens.find(t=>t.place===name)}
-function nearPins(pin,n){return S.tokens.filter(t=>t.place&&t!==pin&&t.pk!=='region').map(t=>[t,Math.hypot(t.x-pin.x,t.y-pin.y)]).sort((a,b)=>a[1]-b[1]).slice(0,n).map(a=>a[0])}
-function makeJob(p){const pin=pinOf(p.n);if(!pin)return null;const T=pick(JOBT),lvl=partyLvl(),near=nearPins(pin,6);if(!near.length)return null;
+function nearPins(pin,n){if(S.ow)return OWT.filter(t=>t.p.n!==pin.place).map(t=>{const c=placePos(t.p);return[{place:t.p.n,x:c.x,y:c.y},Math.hypot(c.x-pin.x,c.y-pin.y)]}).sort((a,b)=>a[1]-b[1]).slice(0,n).map(a=>a[0]);return S.tokens.filter(t=>t.place&&t!==pin&&t.pk!=='region').map(t=>[t,Math.hypot(t.x-pin.x,t.y-pin.y)]).sort((a,b)=>a[1]-b[1]).slice(0,n).map(a=>a[0])}
+function makeJob(p){const pin=S.ow?{...placePos(p),place:p.n}:pinOf(p.n);if(!pin)return null;const T=pick(JOBT),lvl=partyLvl(),near=nearPins(pin,6);if(!near.length)return null;
  const ppl=WORLD&&WORLD.npcs?townNPCs(p).filter(o=>o.g==='People'):[];
- const j={id:'j'+Date.now().toString(36)+Math.floor(Math.random()*1e5).toString(36),k:T.k,town:p.n,lvl,st:'open',
+ const j={id:'j'+Date.now().toString(36)+Math.floor(Math.random()*1e5).toString(36),k:T.k,town:p.n,lvl,st:'open',cs:S.ow?'ow':'wm',
   giver:ppl.length&&Math.random()<.5?pick(ppl).n:pick(['the innkeeper','the town reeve','a worried farmer','the guard captain','a nervous merchant','the local priest','a grieving widow','a retired adventurer','the blacksmith']),
   gp:Math.round(rint(T.pay[0],T.pay[1])*Math.max(1,lvl/2)/5)*5};
  const victim=pick(FIRSTN)+' '+pick(['the merchant\'s son','the miller\'s daughter','the healer','the cartographer','the young squire','the scholar']),
@@ -3672,29 +3677,30 @@ function makeJob(p){const pin=pinOf(p.n);if(!pin)return null;const T=pick(JOBT),
   j.n=T.t.replace('{foe}',FOEW[th]).replace('{site}',sn).replace('{item}',item).replace('{victim}',victim).replace('{outlaw}',outlaw);
   j.desc=`${cap(j.giver)} says: "${T.k==='clear'?`${cap(FOEW[th])} have taken over ${sn}, on the way to ${d.place}. Drive them out.`:T.k==='cleanse'?`Something stirs in ${sn}. The dead will not stay buried.`:T.k==='beast'?`A beast has made ${sn} its home and takes our animals. Kill it.`:T.k==='fetch'?`My ${item} was taken to ${sn}. Bring it back to me.`:T.k==='rescue'?`${victim} was dragged off to ${sn}. Please, bring them home.`:T.k==='bounty'?`${outlaw} hides out at ${sn}. Wanted, dead or alive.`:`A mage has gone mad in ${sn}. Strange lights every night. End it.`}"`}
  (S.jobs=S.jobs||[]).push(j);return j}
-function jobBoardHTML(p){if(!S.world)return'';S.jobsMade=S.jobsMade||{};if(!S.jobsMade[p.n]&&p.k!=='site'){S.jobsMade[p.n]=1;const n=p.pop>5000?3:p.pop>800?2:1;for(let i=0;i<n;i++)makeJob(p);setTimeout(changed,0)}
+function jobBoardHTML(p){if(!S.world&&!S.ow)return'';S.jobsMade=S.jobsMade||{};if(!S.jobsMade[p.n]&&p.k!=='site'){S.jobsMade[p.n]=1;const n=p.pop>5000?3:p.pop>800?2:1;for(let i=0;i<n;i++)makeJob(p);setTimeout(changed,0)}
  const js=(S.jobs||[]).filter(j=>j.town===p.n&&j.st!=='paid');
  return`<h4>Job board</h4>${js.map(jobCardHTML).join('')||'<p class="mut">No jobs posted right now.</p>'}<div class="row2"><button data-c="jnew">Post another job</button></div>`}
 function jobCardHTML(j){const st={open:'',active:'Accepted',done:'Done — collect the reward',paid:'Paid'}[j.st];
- return`<div class="jcard"><b>📜 ${esc(j.n)}</b>${st?` <small>· ${esc(st)}</small>`:''}<p>${esc(j.desc)}</p><p class="mut">From ${esc(j.giver)} in ${esc(j.town)} · reward ${j.gp} gp${j.near?' · near '+esc(j.near):''}</p><div class="row2">${j.st==='open'?`<button class="pri" data-jb="acc:${j.id}">Accept</button><button data-jb="del:${j.id}">Turn it down</button>`:''}${j.st==='active'||j.st==='done'?`<button${j.st==='done'?' class="pri"':''} data-jb="pay:${j.id}">Pay the party ${j.gp} gp</button>`:''}${j.st==='active'?`<button data-jb="done:${j.id}">Mark done</button><button data-jb="drop:${j.id}">Abandon</button>`:''}${j.pin&&S.world?`<button data-jb="show:${j.id}">Show on map</button>`:''}</div></div>`}
-function jobAccept(j){j.st='active';if(!j.dest&&S.world&&!S.tokens.some(t=>t.site&&t.site.job===j.id)){const t={id:S.nid++,e:SITEE[j.th]||'❗',n:j.site,s:1,x:j.x,y:j.y,hid:false,enter:0,link:{k:'town',to:null,map:null},site:{ter:terrainAt(j.x,j.y),th:j.th,n:j.site,lvl:j.lvl,job:j.id,item:j.item,victim:j.victim,bossN:j.bossN,desc:j.desc,info:j.n+'\n'+j.desc},pk:'job'};S.tokens.push(t);j.pin=t.id}
- toast(j.dest?`Job accepted. Head to ${j.dest}.`:`Job accepted. ${j.site} is marked on the world map.`)}
+ return`<div class="jcard"><b>📜 ${esc(j.n)}</b>${st?` <small>· ${esc(st)}</small>`:''}<p>${esc(j.desc)}</p><p class="mut">From ${esc(j.giver)} in ${esc(j.town)} · reward ${j.gp} gp${j.near?' · near '+esc(j.near):''}</p><div class="row2">${j.st==='open'?`<button class="pri" data-jb="acc:${j.id}">Accept</button><button data-jb="del:${j.id}">Turn it down</button>`:''}${j.st==='active'||j.st==='done'?`<button${j.st==='done'?' class="pri"':''} data-jb="pay:${j.id}">Pay the party ${j.gp} gp</button>`:''}${j.st==='active'?`<button data-jb="done:${j.id}">Mark done</button><button data-jb="drop:${j.id}">Abandon</button>`:''}${(S.world||S.ow)&&S.tokens.some(o=>o.site&&o.site.job===j.id)?`<button data-jb="show:${j.id}">Show on map</button>`:''}</div></div>`}
+function jobPin(j){if(j.dest||!(S.world||S.ow)||S.tokens.some(t=>t.site&&t.site.job===j.id))return;const ow=!!S.ow,cv=j.cs==='ow'?(ow?1:0):(ow?2:1),x=cv===0?Math.floor(j.x/CH):cv===2?j.x*CH+(CH>>1):j.x,y=cv===0?Math.floor(j.y/CH):cv===2?j.y*CH+(CH>>1):j.y;const t={id:S.nid++,e:SITEE[j.th]||'❗',n:j.site,s:1,x,y,hid:false,enter:0,link:{k:'town',to:j.map?j.gate||null:null,map:j.map||null},site:{ter:terrainAt(ow?x/CH:x,ow?y/CH:y),th:j.th,n:j.site,lvl:j.lvl,job:j.id,item:j.item,victim:j.victim,bossN:j.bossN,desc:j.desc,info:j.n+'\n'+j.desc},pk:'job'};if(j.st!=='active')t.done=1;S.tokens.push(t);j.pin=t.id}
+function jobAccept(j){j.st='active';if(!j.dest&&false){const t={id:S.nid++,e:SITEE[j.th]||'❗',n:j.site,s:1,x:j.x,y:j.y,hid:false,enter:0,link:{k:'town',to:null,map:null},site:{ter:terrainAt(j.x,j.y),th:j.th,n:j.site,lvl:j.lvl,job:j.id,item:j.item,victim:j.victim,bossN:j.bossN,desc:j.desc,info:j.n+'\n'+j.desc},pk:'job'};S.tokens.push(t);j.pin=t.id}
+ jobPin(j);toast(j.dest?`Job accepted. Head to ${j.dest}.`:`Job accepted. ${j.site} is marked on the world map.`)}
 function jobAct(a,id){const j=jobById(id);if(!j)return;undoPush();
  if(a==='acc')jobAccept(j);
  if(a==='del'){S.jobs=S.jobs.filter(x=>x!==j)}
  if(a==='drop'){j.st='open';const t=S.tokens.find(o=>o.id===j.pin);if(t&&!t.link.map)S.tokens=S.tokens.filter(o=>o!==t);delete j.pin;toast('Job abandoned. It is back on the board.')}
  if(a==='done'){jobDone(j)}
  if(a==='pay'){const hs=S.heroes||[];if(hs.length){const each=Math.floor(j.gp*100/hs.length);for(const h of hs)h.cp=(h.cp||0)+each;toast(`Each hero gets ${fmtCoins(each)}.`)}j.st='paid';const t=S.tokens.find(o=>o.id===j.pin);if(t)t.done=1}
- if(a==='show'){const t=S.tokens.find(o=>o.id===j.pin);if(t){const r=dm.getBoundingClientRect();cam.z=Math.max(cam.z,8);cam.x=t.x-r.width/2/cam.z;cam.y=t.y-r.height/2/cam.z;sel=t.id;renderSel()}}
+ if(a==='show'){const t=S.tokens.find(o=>o.site&&o.site.job===j.id);if(t){const r=dm.getBoundingClientRect();cam.z=Math.max(cam.z,8);cam.x=t.x-r.width/2/cam.z;cam.y=t.y-r.height/2/cam.z;sel=t.id;renderSel()}}
  cardKey='';changed();renderCard();renderJobsUI()}
 function jobDone(j){if(j.st!=='active')return;j.st='done';const t=S.tokens.find(o=>o.id===j.pin);if(t)t.done=1;
  toast(`Job done: ${j.n}. Return to ${j.town} for ${j.gp} gp.`);S.handout={n:'✅ '+j.n,x:`Job complete! Return to ${j.giver} in ${j.town} for your reward of ${j.gp} gp.`,t:Date.now()};setTimeout(renderJobsUI,0)}
-function jobCheck(){for(const j of S.jobs||[]){if(j.st!=='active')continue;
- if(j.dest){if(!S.world&&mapName(ensureMaps().c)===j.dest)jobDone(j);continue}
+function jobCheck(){for(const j of S.jobs||[]){if(j.st!=='active')continue;jobPin(j);
+ if(j.dest){if(S.ow){const t=OWT.find(o=>o.p.n===j.dest);if(t&&S.tokens.some(h=>h.h&&!h.dead&&h.x>=t.x&&h.x<t.x+t.W&&h.y>=t.y&&h.y<t.y+t.H))jobDone(j)}else if(!S.world&&mapName(ensureMaps().c)===j.dest)jobDone(j);continue}
  const b=S.tokens.find(t=>t.jobBoss===j.id),it=S.tokens.find(t=>t.jobItem===j.id);if((b&&b.dead)||(it&&(it.looted||(it.loot||[]).some(l=>l.to))))jobDone(j)}}
 function renderJobsUI(){const el=$('#jobbox');if(!el)return;const r=$('#encrate');if(r)r.value=String(S.encRate??.4);const js=(S.jobs||[]).filter(j=>j.st!=='open');
  el.innerHTML=js.length?js.slice().reverse().map(jobCardHTML).join(''):'<p class="mut">No jobs yet. Open a town on the world map and check its job board.</p>'}
-function jobBtn(c,b,t){if(c==='jnew'){const p=worldPlace(t.place);if(p){undoPush();makeJob(p);cardKey='';changed();renderCard()}return true}
+function jobBtn(c,b,t){if(c==='owwalk'){owWalkHere(t.x,t.y);return true}if(c==='jnew'){const p=worldPlace(t.place);if(p){undoPush();makeJob(p);cardKey='';changed();renderCard()}return true}
  if(c==='sdel'){undoPush();S.tokens=S.tokens.filter(o=>o!==t);sel=null;card.hidden=true;changed();renderSel();return true}return false}
 function siteCardHTML(t){const s=t.site,j=s.job?jobById(s.job):null,lab={cave:'Cave',crypt:'Crypt',camp:'Camp',tower:'Tower',lair:'Lair',bog:'Bog',ruin:'Ruins',frost:'Ice cave',wild:'Road encounter'}[s.th]||'Place';
  return`<div class="ch"><div><b>${esc(t.e)} ${esc(s.n)}</b><small>${esc(lab)} · for level ${s.lvl||partyLvl()}</small></div><button data-c="close" aria-label="Close">×</button></div>
@@ -3737,7 +3743,7 @@ function wildFeatures(ter,W,H,road){const t=effTer(ter);
  if(t==='swamp'){for(let i=0;i<12;i++){const x=rint(2,W-4),y=rint(2,H-4);if(Math.abs(y-road(x))<4)continue;for(let j=0;j<rint(3,8);j++){const k=K(x+rint(-2,2),y+rint(-1,1));if(S.cells[k])S.cells[k].s='water'}}}
  if(t==='volcano'){for(let i=0;i<8;i++){const x=rint(2,W-4),y=rint(2,H-4);if(Math.abs(y-road(x))<4)continue;for(let j=0;j<rint(2,5);j++){const c=S.cells[K(x+rint(-1,1),y+rint(-1,1))];if(c){c.s='dirt';c.d='🔥'}}}}
  if(t==='mountain'){for(let i=0;i<W*H/40;i++){const x=rint(0,W-1),y=rint(0,H-1);if(Math.abs(y-road(x))<4)continue;const c=S.cells[K(x,y)];if(c)S.cells[K(x,y)]={t:'wall',s:'cave',r:c.r}}}}
-function regroundArea(){if(S.world)return;const t=S.bgk||'grass',g=groundFor(t),out=new Set(['grass','snow','sand']);for(const k in S.cells){const c=S.cells[k];if(c.t==='floor'&&out.has(c.s))c.s=g}}
+function regroundArea(){if(S.world||S.ow)return;const t=S.bgk||'grass',g=groundFor(t),out=new Set(['grass','snow','sand']);for(const k in S.cells){const c=S.cells[k];if(c.t==='floor'&&out.has(c.s))c.s=g}}
 var BGT={};
 function areaBG(st){if(st.world)return null;let k=st.bgk;if(!k)return null;k=effTer(k);if(k==='grass'&&!st.season)return null;if(BGT[k])return BGT[k];
  const P={snow:['#d9e2ea','#b9c6d2','#f4f8fb'],desert:['#c8a96e','#a88a52','#dcc28c'],mountain:['#5c5750','#433f3a','#77716a'],volcano:['#2a1815','#120a08','#7a2a12'],swamp:['#2f3a24','#1e2717','#46502f'],coast:['#2f6d8f','#24546e','#4b8db0'],forest:['#1c2e18','#122010','#2c4524'],cave:['#1b1714','#0f0c0a','#2e2722'],autumn:['#5a4a26','#3f3319','#7a5a28'],autumnf:['#4a3a1e','#2f2512','#8a4f20'],grass:['#3a5a2a','#2a4220','#557340']}[k];if(!P)return null;
@@ -3747,6 +3753,117 @@ function areaBG(st){if(st.world)return null;let k=st.bgk;if(!k)return null;k=eff
  if(k==='volcano'){g.globalAlpha=.6;g.strokeStyle='#e0561e';g.lineWidth=1.5;for(let i=0;i<14;i++){let x=R()*256,y=R()*256;g.beginPath();g.moveTo(x,y);for(let j=0;j<4;j++){x+=(R()-.5)*30;y+=(R()-.5)*30;g.lineTo(x,y)}g.stroke()}}
  if(k==='snow'){g.globalAlpha=.7;g.fillStyle='#fff';for(let i=0;i<200;i++){g.fillRect(R()*256,R()*256,1.5,1.5)}}
  g.globalAlpha=1;return BGT[k]=c}
+
+/* ---------- open world: one walkable map of the whole land ---------- */
+var CH=24,BIOME=null,OWR=[],OWT=[],OWTC=new Map(),OWRC=new Map(),owChunks=new Map(),owUse=0,owKeysCache=null,OWALL=new Map(),OWLOAD=null,owSeason='',OWTOWN=new Map();
+function hsh(x,y,s){let h=(Math.imul(x|0,374761393)+Math.imul(y|0,668265263)+Math.imul(s|0,1013904223))|0;h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return(h>>>0)/4294967296}
+function vnoise(x,y,sc,s){const fx=x/sc,fy=y/sc,ix=Math.floor(fx),iy=Math.floor(fy),tx=fx-ix,ty=fy-iy,a=hsh(ix,iy,s),b=hsh(ix+1,iy,s),c=hsh(ix,iy+1,s),d=hsh(ix+1,iy+1,s),u=tx*tx*(3-2*tx),v=ty*ty*(3-2*ty);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function hpick(a,x,y,s){return a[Math.floor(hsh(x,y,s)*a.length)]}
+function owLoad(cb){if(BIOME&&WORLD){cb&&cb();return}
+ if(!OWLOAD)OWLOAD=Promise.all([fetch('biome.json').then(r=>r.json()),new Promise(r=>loadWorld(r))]).then(([b])=>{const s=b.r,out=new Uint8Array(b.n*b.n),codes='WFGMSVDB';let i=0,j=0;while(i<s.length){const c=codes.indexOf(s[i++]);let n='';while(i<s.length&&s[i]>='0'&&s[i]<='9')n+=s[i++];const m=n?+n:1;out.fill(c,j,j+m);j+=m}OWR=b.roads||[];BIOME=out;owIndex();owFlush()}).catch(()=>{OWLOAD=null});
+ OWLOAD.then(()=>{if(BIOME&&cb)cb()})}
+function owSc(){return(WORLD&&WORLD.px||2400)/480}
+function placePos(p){const sc=owSc();return S.ow?{x:Math.floor(p.x/sc)*CH+(CH>>1),y:Math.floor(p.y/sc)*CH+(CH>>1)}:{x:Math.floor(p.x/sc),y:Math.floor(p.y/sc)}}
+function owTownBox(p){const pop=+p.pop||400,big=pop>15000?4:pop>5000?3:pop>1000?2:1,W=[56,76,96,120][big-1],H=[42,56,70,86][big-1],sc=owSc(),cx=Math.floor(p.x/sc)*CH+(CH>>1),cy=Math.floor(p.y/sc)*CH+(CH>>1);return{x:cx-Math.floor(W/2),y:cy-Math.floor(H/2)+1,W,H}}
+function owIndex(){OWT=WORLD.places.map((p,i)=>({p,i})).filter(o=>['capital','city','town'].includes(o.p.k)).map(o=>({...o,...owTownBox(o.p)})).sort((a,b)=>(+b.p.pop||0)-(+a.p.pop||0));OWTC=new Map();
+ const add=(M,k,v)=>{let a=M.get(k);if(!a)M.set(k,a=[]);a.push(v)};
+ for(const t of OWT)for(let cy=Math.floor(t.y/CH);cy<=Math.floor((t.y+t.H)/CH);cy++)for(let cx=Math.floor(t.x/CH);cx<=Math.floor((t.x+t.W)/CH);cx++)add(OWTC,cx+','+cy,t);
+ OWRC=new Map();for(const r of OWR){const pts=[];for(let i=0;i<r.length;i+=2){const end=i===0||i>=r.length-2;pts.push([r[i]*CH+(CH>>1)+(end?0:(hsh(r[i],r[i+1],1)-.5)*CH*.7),r[i+1]*CH+(CH>>1)+(end?0:(hsh(r[i],r[i+1],2)-.5)*CH*.7)])}
+  for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];for(let cy=Math.floor((Math.min(a[1],b[1])-3)/CH);cy<=Math.floor((Math.max(a[1],b[1])+3)/CH);cy++)for(let cx=Math.floor((Math.min(a[0],b[0])-3)/CH);cx<=Math.floor((Math.max(a[0],b[0])+3)/CH);cx++)add(OWRC,cx+','+cy,[a,b])}}}
+function owBiome(x,y){if(!BIOME)return 0;const wx=Math.floor((x+(vnoise(x,y,9,7)-.5)*16)/CH),wy=Math.floor((y+(vnoise(x,y,9,8)-.5)*16)/CH);if(wx<0||wy<0||wx>=480||wy>=480)return 0;return BIOME[wy*480+wx]}
+function owRoadAt(x,y,segs){for(const[a,b]of segs){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy||1;let t=((x-a[0])*dx+(y-a[1])*dy)/L;t=t<0?0:t>1?1:t;const px=a[0]+t*dx-x,py=a[1]+t*dy-y;if(px*px+py*py<=1.8)return true}return false}
+function owCell(x,y,se){const b=owBiome(x,y),r=hsh(x,y,3),win=se==='winter',aut=se==='autumn',spr=se==='spring',n=vnoise(x,y,5,11);
+ const gr=win?'snow':'grass';
+ switch(b){
+  case 0:return{t:'floor',s:'water'};
+  case 1:return r<.34?{t:'floor',s:gr,d:aut?hpick(['🍂','🍁','🌳'],x,y,4):win?'🌲':hpick(['🌲','🌳','🌲'],x,y,4)}:r<.37?{t:'floor',s:gr,d:win?'❄️':'🍄'}:{t:'floor',s:gr};
+  case 2:return r<.035?{t:'floor',s:gr,d:aut?hpick(['🍂','🌳'],x,y,4):win?'🌲':'🌳'}:r<.05&&spr?{t:'floor',s:gr,d:hpick(['🌷','🌸','🌼'],x,y,5)}:r<.055?{t:'floor',s:gr,d:'🪨'}:{t:'floor',s:gr};
+  case 3:return n>.76?{t:'wall',s:'cave'}:r<.07?{t:'floor',s:win?'snow':'dirt',d:hpick(['🪨','🪨','⛰️','🌲'],x,y,4)}:{t:'floor',s:win||n>.7?'snow':n<.3?'grass':'dirt'};
+  case 4:return r<.1?{t:'floor',s:'snow',d:hpick(['🌲','🧊','❄️'],x,y,4)}:{t:'floor',s:'snow'};
+  case 5:return n>.7?{t:'floor',s:'dirt',d:'🔥'}:r<.04?{t:'floor',s:'dirt',d:hpick(['🪨','🌋'],x,y,4)}:{t:'floor',s:'dirt'};
+  case 6:return r<.02?{t:'floor',s:'sand',d:hpick(['🌵','🌵','🦴','🪨'],x,y,4)}:{t:'floor',s:'sand'};
+  case 7:return n>.6?{t:'floor',s:'water'}:r<.12?{t:'floor',s:'dirt',d:hpick(['🌿','🍄','🌳'],x,y,4)}:{t:'floor',s:win?'snow':'dirt'}}
+ return{t:'floor',s:gr}}
+function owTownData(t){let d=OWTOWN.get(t.i);if(d)return d;const full=!IS_PLAY&&!IS_TV&&WORLD.full;
+ const p=full?t.p:{...t.p,b:(t.p.bn||(t.p.b||[]).map(b=>b.n)).map(n=>({n}))};
+ const keep=S,rnd=Math.random;let sd=(t.i+1)*7919;Math.random=()=>{sd=(Math.imul(sd,48271)+11)%2147483647;if(sd<0)sd+=2147483647;return sd/2147483647};
+ const sb=Object.assign(blank(),{nid:1,cells:{},rooms:[],tokens:[],fog:{}});S=sb;try{genTown(p,null,null)}catch(e){console.log('town',e)}finally{S=keep;Math.random=rnd}
+ const base=(t.i+1)*10000,rid=r=>r?-(base+r):r,cells=new Map();for(const k in sb.cells){const[x,y]=P(k),c={...sb.cells[k]};if(c.r)c.r=rid(c.r);cells.set(K(x+t.x,y+t.y),c)}
+ d={cells,rooms:sb.rooms.map(r=>({...r,id:rid(r.id),x:r.x+t.x,y:r.y+t.y})),tokens:sb.tokens.filter(o=>!o.gate).map(o=>({...o,x:o.x+t.x,y:o.y+t.y}))};OWTOWN.set(t.i,d);return d}
+function owChunk(cx,cy){const k=cx+','+cy;let ch=owChunks.get(k);if(ch){ch.u=++owUse;return ch}if(!BIOME)return null;
+ const se=S.season||'',segs=OWRC.get(k)||[],tws=OWTC.get(k)||[],cells=new Map(),doors=[];
+ for(let y=cy*CH;y<cy*CH+CH;y++)for(let x=cx*CH;x<cx*CH+CH;x++){const kk=K(x,y);let c=null;
+  for(const t of tws)if(x>=t.x&&x<t.x+t.W&&y>=t.y&&y<t.y+t.H){const tc=owTownData(t).cells.get(kk);if(tc){c={...tc};break}}
+  if(!c){c=owCell(x,y,se);if(segs.length&&owRoadAt(x+.5,y+.5,segs))c={t:'floor',s:c.s==='water'?'wood':(se==='winter'?'snow':'dirt')}}
+  if(c.t==='door'||c.t==='grate')doors.push([kk,!!c.open]);cells.set(kk,c)}
+ ch={k,cells,doors,u:++owUse};owChunks.set(k,ch);for(const[a,b]of cells)OWALL.set(a,b);owKeysCache=null;
+ if(owChunks.size>56){const arr=[...owChunks.values()].sort((a,b)=>a.u-b.u);for(const o of arr.slice(0,owChunks.size-44)){owSaveDoors(o);for(const a of o.cells.keys())OWALL.delete(a);owChunks.delete(o.k)}if(PC.size>300000)PC.clear()}
+ if(!IS_PLAY&&!IS_TV&&!IS_CODM)setTimeout(()=>owPopulate(cx,cy),0);return ch}
+function owEdits(){return S.cells&&S.cells.__ow?S.cells.toJSON():null}
+function owSaveDoors(ch){const E=owEdits();if(!E)return;for(const[k,o]of ch.doors){const c=ch.cells.get(k);if(c&&!!c.open!==o&&!(k in E))E[k]={...c}}}
+function owSyncDoors(){if(!S.ow)return;for(const ch of owChunks.values())owSaveDoors(ch)}
+function owFlush(){owChunks.clear();OWALL.clear();owKeysCache=null}
+function owCells(ed){if(ed&&ed.__ow)return ed;const E=ed||{};
+ const H={get(t,k){if(k==='__ow')return true;if(k==='toJSON')return()=>E;if(typeof k!=='string')return undefined;if(Object.prototype.hasOwnProperty.call(E,k))return E[k]||undefined;
+   const v=OWALL.get(k);if(v)return v;const i=k.indexOf(',');if(i<1)return undefined;const x=+k.slice(0,i),y=+k.slice(i+1);if(!(x>=0&&y>=0&&x<480*CH&&y<480*CH))return undefined;const ch=owChunk(Math.floor(x/CH),Math.floor(y/CH));return ch?ch.cells.get(k):undefined},
+  set(t,k,v){E[k]=v;owKeysCache=null;return true},deleteProperty(t,k){E[k]=null;owKeysCache=null;return true},has(t,k){return H.get(t,k)!==undefined},
+  ownKeys(){if(OWHIDE)return[];if(!owKeysCache){const s=new Set(OWALL.keys());for(const k in E){if(E[k])s.add(k);else s.delete(k)}owKeysCache=[...s]}return owKeysCache},
+  getOwnPropertyDescriptor(t,k){const v=H.get(t,k);return v===undefined?undefined:{value:v,writable:true,enumerable:true,configurable:true}}};
+ return new Proxy(E,H)}
+function fixOpen(st){if(!st||!st.ow)return;if(!st.cells||!st.cells.__ow)st.cells=owCells(st.cells);if(st.fog!==FOGALL)st.fog=FOGALL;if(st===S&&(S.season||'')!==owSeason){owSeason=S.season||'';owFlush()}if(!BIOME)owLoad(()=>{owKeysCache=null})}
+var OWHIDE=false;function owView(x0,y0,x1,y1,z){if(z<5&&S.ow){OWHIDE=true;queueMicrotask(()=>{OWHIDE=false})}if(!S.ow||!BIOME||z<5)return;const a=Math.floor(x0/CH),b=Math.floor(y0/CH),c=Math.floor(x1/CH),d=Math.floor(y1/CH);if((c-a+1)*(d-b+1)>42)return;for(let cy=b;cy<=d;cy++)for(let cx=a;cx<=c;cx++)if(cx>=0&&cy>=0&&cx<480&&cy<480)owChunk(cx,cy)}
+function drawOW(c,SX,SY,z,W,H,ox,oy){if(!WIMG||WIMG.dataset.src!=='world.jpg'){WIMG=new Image();WIMG.dataset.src='world.jpg';WIMG.src='world.jpg'}const tot=480*CH;
+ c.fillStyle='#9fb6a8';c.fillRect(0,0,W,H);if(!(WIMG.complete&&WIMG.naturalWidth))return;const iw=WIMG.naturalWidth,f=iw/tot,x0=Math.max(0,ox),y0=Math.max(0,oy),x1=Math.min(tot,ox+W/z),y1=Math.min(tot,oy+H/z);if(x1<=x0||y1<=y0)return;
+ c.drawImage(WIMG,x0*f,y0*f,(x1-x0)*f,(y1-y0)*f,SX(x0),SY(y0),(x1-x0)*z,(y1-y0)*z);
+ if(z<4)for(const t of S.tokens){if(!t.h||t.dead||t.exit||t.hid)continue;const h=heroOf(t.h);c.beginPath();c.arc(SX(t.x+.5),SY(t.y+.5),Math.max(5,z*1.2),0,7);c.fillStyle=(h&&h.c)||'#3fd0b6';c.fill();c.lineWidth=2;c.strokeStyle='#fff';c.stroke()}}
+function owPopulate(cx,cy){if(!S.ow||!WORLD)return;const k=cx+','+cy;S.ow.seen=S.ow.seen||{};if(S.ow.seen[k])return;S.ow.seen[k]=1;let add=false;const sc=owSc();
+ for(const t of OWTC.get(k)||[]){S.ow.tsp=S.ow.tsp||{};if(S.ow.tsp[t.p.n])continue;S.ow.tsp[t.p.n]=1;const d=owTownData(t);
+  for(const r of d.rooms)if(!S.rooms.some(o=>o.id===r.id))S.rooms.push({...r});for(const o of d.tokens)S.tokens.push({...o,id:S.nid++,tw:t.p.n});
+  const c=placePos(t.p);S.tokens.push({id:S.nid++,e:'🪧',n:t.p.n,s:1,x:c.x+2,y:c.y-1,hid:false,enter:0,obj:1,sign:1,place:t.p.n,note:townInfo(t.p)});add=true}
+ for(const p of WORLD.places){if(p.k!=='site')continue;const wx=Math.floor(p.x/sc),wy=Math.floor(p.y/sc);if(wx!==cx||wy!==cy)continue;const th=siteTheme(p)||'ruin';
+  S.tokens.push({id:S.nid++,e:SITEE[th]||'◆',n:p.n,s:1,x:wx*CH+(CH>>1),y:wy*CH+(CH>>1),hid:false,enter:0,link:{k:'town',to:null,map:null},place:p.n,pk:'site'});add=true}
+ const b=BIOME[cy*480+cx];if(b&&b!==2&&hsh(cx,cy,99)<.03&&!(OWTC.get(k)||[]).length){const th={1:'cave',3:pick(['cave','ruin','lair']),4:'frost',5:'lair',6:pick(['ruin','crypt']),7:'bog'}[b]||'ruin',x=cx*CH+4+Math.floor(hsh(cx,cy,5)*(CH-8)),y=cy*CH+4+Math.floor(hsh(cx,cy,6)*(CH-8)),cc=S.cells[K(x,y)];
+  if(cc&&cc.t==='floor'&&cc.s!=='water'){const n=siteName(th);S.tokens.push({id:S.nid++,e:SITEE[th],n,s:1,x,y,hid:false,enter:0,link:{k:'town',to:null,map:null},site:{th,n,lvl:partyLvl(),desc:'A hidden place, far from the roads.',ter:['grass','forest','grass','mountain','snow','volcano','desert','swamp'][b]},pk:'disc'});add=true}}
+ if(add)changed()}
+function owPath(sx,sy,tx,ty){if(Math.max(Math.abs(tx-sx),Math.abs(ty-sy))>500)return null;const pass=(x,y)=>passCell(x,y);if(!pass(tx,ty)){let f=null;for(let r=1;r<4&&!f;r++)for(let j=-r;j<=r&&!f;j++)for(let i=-r;i<=r&&!f;i++)if(pass(tx+i,ty+j))f=[tx+i,ty+j];if(!f)return null;tx=f[0];ty=f[1]}
+ const h=(x,y)=>{const dx=Math.abs(x-tx),dy=Math.abs(y-ty);return 1.8*(Math.max(dx,dy)+.41*Math.min(dx,dy))},start=K(sx,sy),goal=K(tx,ty),g=new Map([[start,0]]),prev=new Map(),open=[[h(sx,sy),sx,sy]];let n=0;
+ const push=e=>{open.push(e);let i=open.length-1;while(i){const p=(i-1)>>1;if(open[p][0]<=open[i][0])break;[open[p],open[i]]=[open[i],open[p]];i=p}},
+  pop=()=>{const top=open[0],l=open.pop();if(open.length){open[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<open.length&&open[a][0]<open[m][0])m=a;if(b<open.length&&open[b][0]<open[m][0])m=b;if(m===i)break;[open[m],open[i]]=[open[i],open[m]];i=m}}return top};
+ while(open.length&&n++<160000){const[,x,y]=pop(),k=K(x,y);if(k===goal)break;const gk=g.get(k);
+  for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){if(!i&&!j)continue;const nx=x+i,ny=y+j;if(!pass(nx,ny))continue;if(i&&j&&(!pass(x+i,y)||!pass(x,y+j)))continue;const c=S.cells[K(nx,ny)],w=(c&&c.s==='water'?4:c&&(c.s==='road'||c.s==='dirt'&&c.r===undefined)?.85:1)*(i&&j?1.41:1),nk=K(nx,ny),ng=gk+w;if(ng<(g.get(nk)??1e9)){g.set(nk,ng);prev.set(nk,k);push([ng+h(nx,ny),nx,ny])}}}
+ if(!prev.has(goal))return null;const path=[];for(let k=goal;k;k=prev.get(k))path.unshift(P(k));return path}
+function owTravel(t,x,y,quiet){const path=owPath(t.x,t.y,x,y);if(!path||path.length<2){if(!quiet)toast(path?`${t.n} is already there`:`There's no way through to there from here. Try a closer spot.`);return false}undoPush();
+ const grp=t.h?S.tokens.filter(o=>o.h&&!o.dead&&!o.exit&&!o.hid&&o!==t&&Math.max(Math.abs(o.x-t.x),Math.abs(o.y-t.y))<=6):[],T0=now(),sp=Math.max(1,path.length/15),end=path[path.length-1],spots=spotsNear(end[0],end[1],grp.length+1,[t.id,...grp.map(o=>o.id)]);
+ [t,...grp].forEach((o,i)=>{const dst=i?spots[i]:end,p2=i?[[o.x,o.y],...path.slice(1,-1),dst]:path;o.walk={at:T0,path:p2,sp};const id=o.id,dur=(p2.length-1)/(6*sp)*1000+150;
+  later(()=>{const q=S.tokens.find(v=>v.id===id);if(!q||!q.walk)return;q.x=dst[0];q.y=dst[1];delete q.walk;if(!i){if(S.ow){S.tv.x=Math.round(dst[0]-visCols()/2);S.tv.y=Math.round(dst[1]-visRows()/2)}heroMoved(q);linkCheck(q);if(q.h&&path.length>40&&!IS_PLAY&&!IS_TV&&!IS_CODM)owEvent(q,path.length)}changed()},dur)});
+ changed();if(!quiet&&path.length>12)toast(`${grp.length?'The party':t.n} walks ${path.length*5>=5280?(Math.round(path.length*5/528)/10)+' miles':path.length*5+' ft'}`);return true}
+function owEvent(t,len){const rate=S.encRate??.4;if(Math.random()>rate*Math.min(1,len/200)*.7)return;const lvl=partyLvl(),ev=pick(['ambush','ambush','wolves','merchant','wagon','find','find','traveler','shrine','dead']),a=Math.random()*6.28,fx=Math.round(t.x+Math.cos(a)*9),fy=Math.round(t.y+Math.sin(a)*9);
+ const sp=n=>spotsNear(fx,fy,n,[]),say=(h,b)=>{tvAsk(h,esc(b),[{t:'OK'}]);S.handout={n:h,x:b,t:Date.now()}};undoPush();
+ if(ev==='ambush'||ev==='wolves'||ev==='dead'){const f=pickFoes(ev==='wolves'?'lair':ev==='dead'?'crypt':'camp',lvl),n=rint(2,3+Math.floor(lvl/3)),s=sp(n+1);for(let i=0;i<n;i++)mkMon(ev==='wolves'&&MONI.wolf&&lvl<5?MONI.wolf:pick(f.min),s[i][0],s[i][1],false);if(lvl>=3)mkMon(f.boss,s[n][0],s[n][1],false);
+  const w=WILDEV[ev];say(`${w.e} ${w.n}`,{ambush:'Figures step out ahead, weapons drawn.',wolves:'Howls close in from every side.',dead:'Shapes claw their way out of the ground.'}[ev])}
+ else if(ev==='merchant'){const s=sp(2);if(MONI.commoner)mkMon(MONI.commoner,s[0][0],s[0][1],false,pick(['Old Brannoc','Mira the Peddler','Tobin Quickcoin','Sela of the Road'])+' (merchant)');S.tokens.push({id:S.nid++,e:'🏪',n:'Merchant\'s wagon',s:1,x:s[1][0],y:s[1][1],hid:false,enter:0,obj:1,shop:{type:pick(['general','alchemist','weapons','tools','magic']),town:'',b:'Road merchant'}});say('🛒 A travelling merchant','A merchant waves from a creaking wagon, wares on display.')}
+ else if(ev==='wagon'){const s=sp(1);chestTok(s[0][0],s[0][1],lvl,null,false);say('🛞 An abandoned wagon','A wagon lies on its side. Its horses are gone, but the cargo is still there.')}
+ else if(ev==='find'){const th=pick(['cave','crypt','ruin','lair','tower','camp']),n=siteName(th),s=sp(1);S.tokens.push({id:S.nid++,e:SITEE[th],n,s:1,x:s[0][0],y:s[0][1],hid:false,enter:0,link:{k:'town',to:null,map:null},site:{th,n,lvl,desc:'Discovered while travelling.',ter:terrainAt(t.x/CH,t.y/CH)},pk:'disc'});say(`${SITEE[th]} You discover ${n}`,`Off the path, the party spots ${n}. Walk onto it to go inside.`)}
+ else if(ev==='traveler'){const near=owNearTown(t.x,t.y),j=near&&makeJob(near);if(j){tvAsk('🧍 A traveler asks for help',esc(`A traveler from ${j.town} stops you: ${j.desc}`)+`<br><b>Reward: ${j.gp} gp</b>`,[{t:'Accept the job',fn:()=>{jobAccept(j);changed();renderJobsUI()}},{t:'Not now'}])}}
+ else{const g=WORLD&&WORLD.gods?pick(String(WORLD.gods).split('\n').filter(l=>l.includes('|'))):'';say('⛩️ A roadside shrine',`A small shrine to ${g?g.split('|')[0].trim():'a forgotten god'}. Those who stop to pray gain inspiration.`)}
+ changed()}
+function owNearTown(x,y){let b=null,bd=1e18;for(const t of OWT){const c=placePos(t.p),d=(c.x-x)**2+(c.y-y)**2;if(d<bd){bd=d;b=t.p}}return b}
+/* moving between the world map and the open world */
+function owMaps(){const a=mapsGet();return{ov:a.find(m=>m.g==='world'&&!m.ow&&m.n==='Your world')||a.find(m=>m.g==='world'&&m.ov),open:a.find(m=>m.ow)}}
+function owNewState(){const st=Object.assign(blank(),{});campaignFrom(S,st);st.ow={v:1,seen:{},tsp:{}};st.cells={};st.sky='day';st.tokens=[];st.rooms=[];return st}
+function owGoto(mapId,x,y){if(!BIOME)return owLoad(()=>owGoto(mapId,x,y));const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit&&!t.hid);if(!hs.length)return toast('Put the party on this map first (Players tab).');
+ const ns=loadMapState(mapId);if(!ns)return toast('That map is missing');ns.tokens=ns.tokens||[];let an=ns.tokens.find(t=>t.anchor);if(!an){an={id:1e8+Math.floor(Math.random()*1e6),e:'📍',n:'Fast travel point',s:1,hid:true,enter:0,anchor:1,link:{k:'anchor'}};ns.tokens.push(an)}an.x=x;an.y=y;
+ if(!ns.cells)ns.cells={};saveMapState(mapId,ns);const T0=now();hs.forEach(t=>{t.trav={at:T0,k:'town',x:t.x,y:t.y}});changed();later(()=>crossMap(mapId,'town',hs.map(t=>t.id),an.id),900)}
+function owFastTravel(){if(!S.ow)return;const{ov}=owMaps();if(!ov)return toast('Make the world map first: Maps tab, Your world.');const h=S.tokens.find(t=>t.h&&!t.dead&&!t.exit);owGoto(ov.id,h?Math.floor(h.x/CH):240,h?Math.floor(h.y/CH):240)}
+function owWalkHere(x,y){let{open}=owMaps();if(!open){const a=mapsGet(),id='m'+Date.now();a.push({id,n:'Open world',g:'world',ow:1});mapsSet(a);saveMapState(id,owNewState());open={id};renderMaps()}owGoto(open.id,x*CH+(CH>>1),y*CH+(CH>>1)+2)}
+
+function buildOpen(){S.ow={v:1,seen:{},tsp:{}};S.cells=owCells({});S.fog=FOGALL;S.sky='day';const st=worldPlace('Dolores')||WORLD.places[0],c=placePos(st);let i=0;
+ for(const h of(S.heroes||[]).slice(0,8)){S.tokens.push({id:S.nid++,e:'',n:h.n,c:h.c||'',k:'',dir:Math.PI/2,x:c.x+(i%3),y:c.y+1+Math.floor(i/3),s:1,hid:false,enter:0,m:'',h:h.id});i++}
+ S.tv.zoom=1;S.tv.x=Math.round(c.x-visCols()/2);S.tv.y=Math.round(c.y-visRows()/2);cam.z=24;cam.x=c.x-25;cam.y=c.y-15;owLoad(()=>{owKeysCache=null;changed()})}
+function owBtn(){if(!worldOK())return toast('Type your world PIN first (Maps tab).');if(!WORLD||!WORLD.full)return loadWorld(owBtn);
+ if(S.ow)return owFastTravel();const h=S.tokens.find(t=>t.h&&!t.dead&&!t.exit);
+ if(S.world&&h)return owWalkHere(h.x,h.y);
+ const{open}=owMaps();if(open){switchMap(open.id);fixNid();renderUI();renderMaps();return}newFromTemplate('open')}
 /* ---------- boot ---------- */
 function starter(){
  S=blank();
