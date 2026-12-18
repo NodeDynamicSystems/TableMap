@@ -403,7 +403,7 @@ body.tv #shopdlg{position:absolute}
 .tchips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 8px}.tchip{font-size:13px;padding:3px 9px;border-radius:999px;background:#2a2430;border:1px solid #3a3342}.tnote{font-size:14px;white-space:normal}
 #tvask .tq{max-height:86vh;overflow:auto}
 #selbar .sur{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}#selbar .sur input{max-width:200px}
-.qcard p{margin:.3em 0}.qtext{max-height:340px;overflow:auto;padding:.5em;border:1px solid #ffffff22;border-radius:8px}.npcb{margin:.5em 0}details>summary{cursor:pointer}.mgh{list-style:none;font-weight:700;color:#c9a227;margin:.8em 0 .2em}.jcard{border:1px solid #ffffff22;border-radius:10px;padding:.5em .7em;margin:.4em 0}.jcard p{margin:.25em 0}.jcard .row2{margin-top:.4em}</style>
+.qcard p{margin:.3em 0}.qtext{max-height:340px;overflow:auto;padding:.5em;border:1px solid #ffffff22;border-radius:8px}.npcb{margin:.5em 0}details>summary{cursor:pointer}.mgh{list-style:none;font-weight:700;color:#c9a227;margin:.8em 0 .2em}.jcard{border:1px solid #ffffff22;border-radius:10px;padding:.5em .7em;margin:.4em 0}.jcard p{margin:.25em 0}.jcard .row2{margin-top:.4em}.pcard{display:grid;gap:6px;border:1px solid #ffffff22;border-radius:10px;padding:.5em .7em;margin:.4em 0}.pcard.out{opacity:.6}.pcard select{max-width:100%}</style>
 
 <header>
  <h1>Table map<small>DM screen</small></h1>
@@ -562,6 +562,11 @@ body.tv #shopdlg{position:absolute}
   <section data-tab="players" hidden>
    <h2>Co-DM</h2>
    <div id="codmbox"></div>
+  </section>
+  <section data-tab="players">
+   <h2>People in this game</h2>
+   <p>Everyone who has joined with your invite code. Give each one a hero, or remove someone from the game.</p>
+   <div id="peoplebox"></div>
   </section>
   <section data-tab="players">
    <h2>Heroes</h2>
@@ -1050,7 +1055,7 @@ function post(m){m.id=Math.random().toString(36).slice(2);seen.add(m.id);try{bc&
 let saveT=0,uiQ=false;
 function changed(){
  try{for(const h of S.heroes||[])normPurse(h)}catch(e){}
- try{if(!IS_PLAY&&!IS_TV){jobCheck();owSyncDoors();owSeeParty()}}catch(e){}
+ try{if(!IS_PLAY&&!IS_TV){jobCheck();owSyncDoors();owSeeParty();fireCheck()}}catch(e){}
  if(IS_CODM)coQueue();
  if(bgLive&&S===bgLive.S)liveDirty=true;else editDirty=true;
  if(!saveT)saveT=setTimeout(()=>{saveT=0;if(editDirty){editDirty=false;try{localStorage.setItem(LSK,JSON.stringify(S))}catch(e){if(!window.__fullWarn){window.__fullWarn=1;toast('Browser storage is full, so changes may not be saved. Remove a map picture or an old map.')}}if(!bgLive){if(!hold)pushTV();liveSync()}}if(liveDirty){liveDirty=false;if(bgLive)saveMapState(bgLive.id,bgLive.S);pushTV()}},120);
@@ -1058,7 +1063,7 @@ function changed(){
 }
 function pushTV(){liveSync();const j=JSON.stringify(bgLive?bgLive.S:S);pushedS=JSON.parse(j);try{localStorage.setItem(TSK,j)}catch(e){}post({type:'state',S:pushedS})}
 function onMsg(m){
- if(!m||seen.has(m.id))return;seen.add(m.id);
+ if(!m||seen.has(m.id))return;seen.add(m.id);if(!IS_TV&&m._uid&&(S.kicked||[]).includes(String(m._uid)))return;
  if(IS_TV){if(m.type==='state'){setS(m.S);$('#tvmsg').style.opacity=0}else if(m.type==='fx')runFx(m.fx,m.data)}
  else withLive(()=>{{const tokH=id=>(S.tokens.find(t=>t.id===+id)||{}).h,who={pmove:()=>tokH(m.tid),pgo:()=>tokH(m.tid),pfree:()=>tokH(m.tid),phero:()=>m.hid,patk:()=>m.hid,pcast:()=>m.hid,pdoor:()=>m.hid,pitem:()=>m.hid,pturn:()=>m.hid,pgive:()=>m.hid}[m.type];if(who&&!okFrom(m,who()))return}
   if(m.type==='pclaim'){claimHero(m);return}
@@ -1457,7 +1462,7 @@ function canInit(t){return!isObjTok(t)&&!t.shop&&!t.item&&!t.trap&&!t.dead&&!t.h
 function rollInit(){const ts=S.tokens.filter(canInit);if(!ts.length)return toast('Put creatures or heroes on the map first (hidden ones are left out)');undoPush();
  const list=ts.map(t=>({id:t.id,v:rollDice('d20').total+abMod(t,'DEX')}));list.sort((a,b)=>b.v-a.v);S.tokens.forEach(o=>{o.mv=0});S.init={on:true,list,cur:0,round:1};changed();renderInit();announceTurn()}
 function curTurn(){const l=initList();if(!S.init||!S.init.on||!l.length)return null;return S.tokens.find(t=>t.id===l[Math.min(S.init.cur,l.length-1)].id)||null}
-function nextTurn(d){later(()=>{try{const c=curTurn();if(c&&!c.h&&(S.opts||{}).automon&&!IS_PLAY&&!IS_TV&&monOf(c)&&!c.obj){const id=c.id;monAutoTurn(c);later(()=>{const c2=curTurn();if(c2&&c2.id===id)nextTurn(1)},3200)}}catch(e){}},700);const l=initList();if(!l.length)return;S.init.list=l;let c=S.init.cur;for(let k=0;k<l.length;k++){c+=d;if(c>=l.length){c=0;S.init.round++}if(c<0){c=l.length-1;S.init.round=Math.max(1,S.init.round-1)}const t=S.tokens.find(o=>o.id===l[c].id);if(t&&!t.dead)break}S.init.cur=c;{const nt=S.tokens.find(o=>o.id===l[c].id);if(nt)nt.mv=0;if(nt&&nt.fleeing&&!nt.dead&&!nt.exit){const fid=nt.id;later(()=>{const x=S.tokens.find(o=>o.id===fid);if(x&&x.fleeing&&!x.dead&&!x.exit&&!x.flee)fleeTok(x)},900)}}changed();renderInit();announceTurn()}
+function nextTurn(d){later(()=>{try{const c=curTurn();if(c&&!IS_PLAY&&!IS_TV&&inFire(c)){hazardHit([c],'2d6','fire',0,'Burning');changed()}}catch(e){}},400);later(()=>{try{const c=curTurn();if(c&&!c.h&&(S.opts||{}).automon&&!IS_PLAY&&!IS_TV&&monOf(c)&&!c.obj){const id=c.id;monAutoTurn(c);later(()=>{const c2=curTurn();if(c2&&c2.id===id)nextTurn(1)},3200)}}catch(e){}},700);const l=initList();if(!l.length)return;S.init.list=l;let c=S.init.cur;for(let k=0;k<l.length;k++){c+=d;if(c>=l.length){c=0;S.init.round++}if(c<0){c=l.length-1;S.init.round=Math.max(1,S.init.round-1)}const t=S.tokens.find(o=>o.id===l[c].id);if(t&&!t.dead)break}S.init.cur=c;{const nt=S.tokens.find(o=>o.id===l[c].id);if(nt)nt.mv=0;if(nt&&nt.fleeing&&!nt.dead&&!nt.exit){const fid=nt.id;later(()=>{const x=S.tokens.find(o=>o.id===fid);if(x&&x.fleeing&&!x.dead&&!x.exit&&!x.flee)fleeTok(x)},900)}}changed();renderInit();announceTurn()}
 function announceTurn(){const t=curTurn();if(t&&!t.hid)fx('turn',{n:t.n,r:S.init.round})}
 function renderInit(){const el=$('#initlist');if(!el)return;const l=initList(),on=S.init&&S.init.on&&l.length;$('#initround').textContent=on?`Round ${S.init.round}`:'';
  if(el.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;
@@ -2691,13 +2696,13 @@ function makeEffect(kind,cells,fromScene){if(!cells.length)return;
  if(recId&&!fromScene){recordStep({k:'fx',f:kind,c:cells});return}
  undoPush();S.zones=S.zones||[];const T0=now();
  if(['fire','smoke','haze','dark'].includes(kind)){S.zones.push({id:S.nid++,k:kind,c:cells,at:T0})}
- else if(kind==='water'){for(const[x,y]of cells){const c=S.cells[K(x,y)];if(c&&c.t!=='wall'&&c.t!=='door'){c.s='water';if(c.t==='rubble')c.t='floor'}}fx('ev',{k:'water',c:cells.slice(0,60)})}
- else if(kind==='cavein'){const hit=[];for(const[x,y]of cells){const c=S.cells[K(x,y)];if(c&&c.t==='floor'){c.t='rubble';delete c.d}for(const t of S.tokens)if(!t.dead&&!t.item&&!t.trap&&!t.link&&x>=t.x&&x<t.x+t.s&&y>=t.y&&y<t.y+t.s&&!hit.includes(t))hit.push(t)}
-  fx('ev',{k:'cavein',c:cells.slice(0,80)});if(hit.length){sel=hit[0].id;logC(`<b>Cave-in!</b> Caught: ${hit.map(t=>esc(t.n)).join(', ')}. Typical: DEX save DC 15 or 4d10 bludgeoning, half on a success.`)}}
+ else if(kind==='water'){for(const[x,y]of cells){const k=K(x,y),c=S.cells[k];if(c&&c.t!=='wall'&&c.t!=='door'){if(c.s!=='water'&&c.ws===undefined)c.ws=c.s;c.s='water';if(c.t==='rubble'){c.t='floor';if(!c.cv)c.wr=1}if(S.ow){const E=owEdits();if(E)E[k]=c}}}fx('ev',{k:'water',c:cells.slice(0,60)})}
+ else if(kind==='cavein'){const hit=[];for(const[x,y]of cells){const c=S.cells[K(x,y)];if(c&&c.t==='floor'){c.t='rubble';c.cv=1;if(c.d){c.cd=c.d;delete c.d}if(S.ow){const E=owEdits();if(E)E[K(x,y)]=c}}for(const t of S.tokens)if(!t.dead&&!t.item&&!t.trap&&!t.link&&x>=t.x&&x<t.x+t.s&&y>=t.y&&y<t.y+t.s&&!hit.includes(t))hit.push(t)}
+  fx('ev',{k:'cavein',c:cells.slice(0,80)});if(hit.length){sel=hit[0].id;hazardHit(hit,'4d10','bludgeoning',15,'Cave-in')}}
  else if(kind==='lightning'||kind==='explode'){const[x,y]=cells[0],r=kind==='explode'?2:0,hit=S.tokens.filter(t=>!t.dead&&!t.item&&!t.trap&&!t.link&&!t.hid&&Math.max(Math.max(0,t.x-x,x-(t.x+t.s-1)),Math.max(0,t.y-y,y-(t.y+t.s-1)))<=r);
   S.marks=(S.marks||[]).concat([{x:x+.5,y:y+.5,r:kind==='explode'?2.2:.9,at:T0}]).slice(-80);fx('ev',{k:kind,c:[[x,y]]});
-  if(kind==='explode')douse([]);if(hit.length){sel=hit[0].id;logC(`<b>${kind==='explode'?'Explosion':'Lightning strike'}!</b> Caught: ${hit.map(t=>esc(t.n)).join(', ')}. Typical: DEX save DC 15 or ${kind==='explode'?'4d6 fire':'4d10 lightning'}, half on a success.`)}}
- else if(kind==='clear'){const set=new Set(cells.map(([x,y])=>K(x,y)));douse(cells);for(const z of S.zones)z.c=z.c.filter(([x,y])=>!set.has(K(x,y)));S.zones=S.zones.filter(z=>z.c.length)}
+  if(kind==='explode')douse([]);if(hit.length){sel=hit[0].id;hazardHit(hit,kind==='explode'?'4d6':'4d10',kind==='explode'?'fire':'lightning',15,kind==='explode'?'Explosion':'Lightning strike')}}
+ else if(kind==='clear'){const set=new Set(cells.map(([x,y])=>K(x,y)));douse(cells);unFlood(set);for(const z of S.zones)z.c=z.c.filter(([x,y])=>!set.has(K(x,y)));S.zones=S.zones.filter(z=>z.c.length)}
  changed()}
 function douse(cells){const set=new Set(cells.map(([x,y])=>K(x,y)));let n=0;const pf=[];
  for(const t of[...S.tokens])if(isFireTok(t)&&set.has(K(t.x,t.y))){pf.push({x:t.x+t.s/2,y:t.y+t.s/2,s:t.s});S.tokens=S.tokens.filter(o=>o!==t);if(sel===t.id)sel=null;n++}
@@ -2956,7 +2961,7 @@ $('#hint').addEventListener('click',e=>{if(e.target.dataset.hdone){setTool('sele
 $('#wx').addEventListener('change',e=>{const v=e.target.value;if(recId){recordStep({k:'wx',v});e.target.value=S.wx||'';return}S.wx=v;changed();toast(v?WX[v]+' on the TV':'The weather clears')});
 $('#sky').addEventListener('change',e=>{const v=e.target.value;if(recId){recordStep({k:'sky',v});e.target.value=S.sky||'';return}S.sky=v;changed();toast(SKY[v])});
 $('#quake').addEventListener('click',()=>{if(recId)return recordStep({k:'quake'});fx('ev',{k:'quake'})});
-$('#clearfx').addEventListener('click',()=>{undoPush();const cells=[];for(const z of S.zones||[])if(z.k==='fire')cells.push(...z.c);douse(cells);S.zones=[];S.marks=[];changed();toast('Effects cleared')});
+$('#clearfx').addEventListener('click',()=>{undoPush();const cells=[];for(const z of S.zones||[])if(z.k==='fire')cells.push(...z.c);douse(cells);S.zones=[];S.marks=[];const n=unFlood(null);changed();toast(n?`Effects cleared. ${n} squares of flood water and rubble are gone.`:'Effects cleared')});
 $('#newscene').addEventListener('click',()=>{S.scenes=S.scenes||[];const sc={id:S.nid++,n:'Scene '+(S.scenes.length+1),steps:[]};S.scenes.push(sc);recId=sc.id;openScene=sc.id;recBar();renderScenes();changed();toast('Recording. Set it all up on the map, then press Play when the moment comes.')});
 $('#scenes').addEventListener('click',e=>{const li=e.target.closest('[data-sc]');if(!li)return;const sc=(S.scenes||[]).find(s=>s.id===+li.dataset.sc);if(!sc)return;const a=e.target.dataset.s,sx=e.target.dataset.sx;
  if(sx!==undefined){sc.steps.splice(+sx,1);changed();renderScenes();return}
@@ -4155,6 +4160,44 @@ function cityThumb(d,t){if(d.thumb)return d.thumb;const cv=document.createElemen
  for(const[k,c]of d.cells){const[x,y]=P(k),ix=x-t.x,iy=y-t.y;if(ix<0||iy<0||ix>=t.W||iy>=t.H)continue;const hex=c.t==='wall'?'#2a2622':c.t==='door'?'#6a4a2a':(CSTYLE[c.s]||'#777');const i=(iy*t.W+ix)*4;im.data[i]=parseInt(hex.slice(1,3),16);im.data[i+1]=parseInt(hex.slice(3,5),16);im.data[i+2]=parseInt(hex.slice(5,7),16);im.data[i+3]=255}
  g.putImageData(im,0,0);return d.thumb=cv}
 function drawCityThumbs(c,SX,SY,z,W,H,ox,oy){if(z>=5||z<.5)return;for(const t of OWT){const d=OWTOWN.get(t.i);if(!d)continue;if(t.x>ox+W/z||t.x+t.W<ox||t.y>oy+H/z||t.y+t.H<oy)continue;c.imageSmoothingEnabled=false;c.drawImage(cityThumb(d,t),SX(t.x),SY(t.y),t.W*z,t.H*z);c.imageSmoothingEnabled=true}}
+
+/* ---------- hazards hurt ---------- */
+function hazardHit(list,dice,type,dc,what){const out=[];for(const t of list){if(!t||t.dead||t.obj||t.shop||t.sign||t.item||t.trap||t.link)continue;
+ const r=dc?heroCheck(t,'DEX'):null,ok=r&&r.tot>=dc,roll=rollDice(dice),full=roll?roll.total:7,d=Math.max(1,ok?Math.floor(full/2):full),left=hurt(t,d);
+ out.push(`${esc(t.n)}${r?` (DEX ${r.tot} vs ${dc}, ${ok?'half':'full'})`:''} takes <b>${d}</b> ${type}${left===0?' and drops':''}`);fx('strike',{a:t.id,t:t.id,txt:'-'+d,col:'#ff6a3a',rgb:type==='lightning'?'170,200,255':type==='fire'?'255,140,60':'200,180,150'})}
+ if(out.length){const msg=`<b>${what}!</b> ${out.join(' · ')}`;logC(msg);fx('banner',{h:msg})}}
+function fireSet(){const s=new Set();for(const z of S.zones||[])if(z.k==='fire')for(const[x,y]of z.c)s.add(K(x,y));return s}
+function inFire(t,fs){fs=fs||fireSet();if(!fs.size)return false;for(let j=0;j<(t.s||1);j++)for(let i=0;i<(t.s||1);i++)if(fs.has(K(t.x+i,t.y+j)))return true;return false}
+function fireCheck(){const fs=fireSet();for(const t of S.tokens){if(t.dead||t.exit||t.obj||t.shop||t.item||t.trap||t.link||t.walk)continue;const key=t.x+','+t.y;
+ if(fs.size&&inFire(t,fs)){if(t.burn!==key){t.burn=key;hazardHit([t],'2d6','fire',0,`${t.n} walks into the flames`)}}else if(t.burn)delete t.burn}}
+function unFlood(set){let n=0;const E=S.ow?owEdits():null;for(const k in S.cells){if(set&&!set.has(k))continue;const c=S.cells[k];if(!c)continue;let ch=false;
+ if(c.s==='water'&&c.ws!==undefined){c.s=c.ws;delete c.ws;ch=true}if(c.wr){c.t='rubble';delete c.wr;ch=true}
+ if(c.t==='rubble'&&c.cv){c.t='floor';delete c.cv;if(c.cd){c.d=c.cd;delete c.cd}ch=true}if(ch){n++;if(E)E[k]=c}}return n}
+/* ---------- people in the game ---------- */
+var seenPeople=null;
+function peopleList(){const out=[],seen=new Set();for(const p of window.TM_MEMBERS||[])if(!seen.has(p.uid)){seen.add(p.uid);out.push({uid:p.uid,n:p.name,role:p.role})}
+ for(const h of S.heroes||[])if(h.pl&&!seen.has(h.pl)){seen.add(h.pl);out.push({uid:h.pl,n:h.pln||'Player',role:'player'})}return out}
+function renderPeople(){const el=$('#peoplebox');if(!el)return;const ps=peopleList(),kicked=S.kicked||[];
+ if(!ps.length&&!kicked.length){el.innerHTML='<p class="mut">Nobody has joined yet. Share your invite code. Players show up here as soon as they join.</p>';return}
+ const hs=S.heroes||[];el.innerHTML=ps.map(p=>{const out=kicked.includes(p.uid),mine=hs.filter(h=>h.pl===p.uid);
+  return`<div class="pcard${out?' out':''}"><div><b>${esc(p.n)}</b> <small>${p.role==='table'?'table screen':p.role==='codm'?'co-DM':'player'}${out?' · removed':''}</small><div class="mut">${mine.length?'Plays '+mine.map(h=>esc(h.n)).join(', '):'No hero yet'}</div></div>
+  <div class="row2">${out?`<button data-pp="back:${esc(p.uid)}">Let back in</button>`:`${p.role!=='table'?`<select data-pp="give:${esc(p.uid)}" aria-label="Give ${esc(p.n)} a hero"><option value="">Give a hero…</option>${hs.map(h=>`<option value="${h.id}">${esc(h.n)}${h.pl&&h.pl!==p.uid?' (from '+esc(h.pln||'someone')+')':''}</option>`).join('')}</select>`:''}${mine.length?`<button data-pp="free:${esc(p.uid)}">Take back their hero${mine.length>1?'es':''}</button>`:''}<button class="danger" data-pp="kick:${esc(p.uid)}">Remove from game</button>`}</div></div>`}).join('')}
+function peopleAct(a,uid,v){const p=peopleList().find(o=>o.uid===uid)||{n:'Player'};undoPush();
+ if(a==='give'){const h=heroOf(+v);if(!h)return;h.pl=uid;h.pln=p.n;toast(`${p.n} now plays ${h.n}`)}
+ if(a==='free'){for(const h of S.heroes||[])if(h.pl===uid){delete h.pl;delete h.pln}toast(`${p.n}'s heroes are free again`)}
+ if(a==='kick'){S.kicked=[...new Set([...(S.kicked||[]),uid])];for(const h of S.heroes||[])if(h.pl===uid){delete h.pl;delete h.pln}try{window.claude&&window.claude.use&&window.claude.use('tmgame').then(g=>g&&g.kick&&g.kick(uid))}catch(e){}toast(`${p.n} was removed from the game`);logC(`<b>${esc(p.n)}</b> was removed from the game.`)}
+ if(a==='back'){S.kicked=(S.kicked||[]).filter(u=>u!==uid);toast(`${p.n} can join again`)}
+ changed();renderPeople();renderHeroes&&renderHeroes()}
+document.addEventListener('change',e=>{const b=e.target.closest('select[data-pp]');if(!b||!b.value)return;const[a,uid]=b.dataset.pp.split(/:(.*)/s);peopleAct(a,uid,b.value)});
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-pp]');if(!b)return;const[a,uid]=b.dataset.pp.split(/:(.*)/s);if(a==='kick'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='Remove them? Tap again';return}peopleAct(a,uid)});
+addEventListener('tm-members',()=>{const now0=(window.TM_MEMBERS||[]);if(seenPeople){for(const m of now0)if(!seenPeople.has(m.uid)&&!(S.kicked||[]).includes(m.uid)){toast(`${m.name||'A player'} joined the game`);try{logC(`<b>${esc(m.name||'A player')}</b> joined the game${m.role==='table'?' as the table screen':''}.`)}catch(e){}}
+ for(const m of now0)if((S.kicked||[]).includes(m.uid)&&!seenPeople.has(m.uid))toast(`${m.name||'A removed player'} tried to rejoin. They stay out until you let them back in.`)}seenPeople=new Set(now0.map(m=>m.uid));renderPeople()});
+setInterval(()=>{try{if(!IS_TV&&!IS_PLAY)renderPeople()}catch(e){}},4000);
+var kickShown=false;function kickCheck(){if(!IS_PLAY||kickShown||!myUid)return;if(!(S.kicked||[]).includes(myUid))return;kickShown=true;
+ const d=document.createElement('div');d.style.cssText='position:fixed;inset:0;z-index:200;background:rgba(10,8,12,.94);color:#fff;display:grid;place-items:center;text-align:center;padding:24px;font:600 19px sans-serif';
+ d.innerHTML='<div><p>The DM removed you from this game.</p><button id="kickok" style="min-height:50px;padding:0 20px;border-radius:12px;border:0;background:#3fd0b6;color:#0b1d1a;font:700 18px sans-serif">Back to my games</button></div>';document.body.appendChild(d);
+ d.querySelector('#kickok').onclick=()=>{try{sessionStorage.removeItem('tm-go');localStorage.removeItem('tm-game')}catch(e){}location.hash='';location.reload()}}
+setInterval(()=>{try{kickCheck()}catch(e){}},1500);
 /* ---------- boot ---------- */
 function starter(){
  S=blank();

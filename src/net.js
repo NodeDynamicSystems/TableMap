@@ -118,6 +118,7 @@
         throw new Error('No code');
       },
       dropCoCode: function (cc) { return F.deleteDoc(F.doc(db, 'cocodes', cc)); },
+      kick: async function (uid) { try { await F.deleteDoc(F.doc(db, P('members/' + uid))); } catch (e) {} },
       removeCoDMs: async function () { for (var m of (window.TM_MEMBERS || [])) if (m.role === 'codm') await F.deleteDoc(F.doc(db, P('members/' + m.uid))); }
     };
     if (isDM) F.onSnapshot(F.collection(db, P('members')), function (snap) {
