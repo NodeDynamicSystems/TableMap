@@ -388,6 +388,7 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
 }
 #hint button.hdone{background:#3fd0b6;color:#0b1d1a;border-color:transparent}
 #itemrow input{flex:1;min-width:0}
+#mvask{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:rgba(24,21,28,.97);border:1px solid #e8b923;border-radius:10px;padding:8px 10px;color:#ece6dc;font-size:14px;margin-bottom:6px}#mvask[hidden]{display:none}#dmvpick select,#tvpick select{max-width:100%;flex:1 1 140px}
 #selbar .sur{display:flex;flex-wrap:wrap;gap:6px;align-items:center;flex-basis:100%}#selbar .sur input{max-width:200px}
 </style>
 
@@ -405,7 +406,7 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
   <button class="b pri" id="back" hidden>Back to DM view</button>
   <div id="card" hidden></div>
   <div id="dzbtns" class="zb" hidden><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button></div>
-  <div class="hud"><div id="hint"></div><div id="selbar" hidden></div></div>
+  <div class="hud"><div id="mvask" hidden></div><div id="hint"></div><div id="selbar" hidden></div></div>
  </div>
  <aside>
   <nav class="stabs" id="stabs" aria-label="Panels"><button data-t="play">Play</button><button data-t="build">Build</button><button data-t="creatures">Creatures</button><button data-t="players">Players</button><button data-t="maps">Maps</button><button data-t="assist">Claude helper</button></nav>
@@ -431,6 +432,17 @@ html,body{touch-action:manipulation;overscroll-behavior:none}
     <button class="b" id="flash">Lightning</button>
    </div>
    <p>At 1× (real size) one square is one inch on the TV, so minis fit. Zoom in to make rooms bigger and easier to see. Use Fit to TV on a room to fill the screen with it. The dashed box on the map is the TV; press T and drag to move it.</p>
+  </section>
+  <section data-tab="play">
+   <h2>Split party</h2>
+   <p>Heroes can go their own way. A ladder, staircase or portal takes only the hero who steps on it, unless you tick "whole party" on its card.</p>
+   <div class="row"><button class="b pri" id="telebtn">✨ Teleport heroes</button></div>
+   <div class="row"><label>My screen <select id="dmviews"><option value="off">One view</option><option value="auto">Small view for each group of heroes</option><option value="pick">Small views I choose</option></select></label></div>
+   <div class="row" id="dmvpick"></div>
+   <div class="row"><label>TV <select id="tvsplit"><option value="off">One view</option><option value="auto">Split when the party splits</option><option value="2">2 views</option><option value="3">3 views</option><option value="4">4 views</option></select></label></div>
+   <div class="row" id="tvpick"></div>
+   <div class="row"><label><input type="checkbox" id="dmspeed" checked> In a fight, heroes I drag use up their speed (I can still move them farther)</label></div>
+   <p id="splitstat" class="mut"></p>
   </section>
   <section data-tab="play">
    <h2>Scenes</h2>
@@ -1417,7 +1429,7 @@ function switchMap(id,fresh,copyFrom){const{a,c}=ensureMaps();if(bgLive&&id===bg
  try{localStorage.setItem(MK+'-cur',id)}catch(e){}U.length=0;sel=null;selLabel=null;selDoor=null;selDeco=null;recId=null;openScene=null;recBar();renderUI();changed();renderMaps();toast('Opened '+((mapsGet().find(m=>m.id===id)||{}).n||'map'))}
 function renderMaps(){const el=$('#maplist');if(!el)return;const{a,c}=ensureMaps();if(el.contains(document.activeElement)&&document.activeElement.isContentEditable)return;
  if(IS_CODM){el.innerHTML=a.map(m=>{const ed=m.id===c,live=m.id===LIVEID;return`<li data-m="${esc(m.id)}" class="${ed?'cur':''}"><span class="mn"${live?'':' contenteditable="true" spellcheck="false"'}>${esc(m.n)}</span>${ed?'<small>open</small>':''}<span class="mb">${ed?'':`<button data-ma="copen">Open</button>`}${live?'':`<button data-ma="send">Send to the DM</button>${ed?'':'<button data-ma="del" class="danger">Delete</button>'}`}</span></li>`}).join('');return}
- const L=liveMapId();el.innerHTML=a.map(m=>{const onTV=m.id===L,ed=m.id===c;return`<li data-m="${esc(m.id)}" class="${ed?'cur':''}"><span class="mn" contenteditable="true" spellcheck="false">${esc(m.n)}</span>${onTV?'<small class="ontv">on the TV</small>':''}${ed&&!onTV?'<small>editing quietly</small>':''}<span class="mb">${!onTV?'<button data-ma="tv">Play on TV</button>':''}${bgLive&&onTV?'<button data-ma="back">Back to the game</button>':''}${!ed&&!onTV?'<button data-ma="edit" title="Work on it while the TV keeps showing the game">Edit quietly</button>':''}${!onTV&&!ed?'<button data-ma="del" class="danger">Delete</button>':''}</span></li>`}).join('')}
+ const L=liveMapId();el.innerHTML=a.map(m=>{const onTV=m.id===L,ed=m.id===c;return`<li data-m="${esc(m.id)}" class="${ed?'cur':''}"><span class="mn" contenteditable="true" spellcheck="false">${esc(m.n)}</span>${onTV?'<small class="ontv">on the TV</small>':''}${ed&&!onTV?'<small>editing quietly</small>':''}${!onTV&&!ed&&mapHeroes(m.id).length?`<small class="ontv">🧍 ${mapHeroes(m.id).length} here</small>`:''}<span class="mb">${!onTV?'<button data-ma="tv">Play on TV</button>':''}${bgLive&&onTV?'<button data-ma="back">Back to the game</button>':''}${!ed&&!onTV?'<button data-ma="edit" title="Work on it while the TV keeps showing the game">Edit quietly</button>':''}${!onTV&&!ed?'<button data-ma="del" class="danger">Delete</button>':''}</span></li>`}).join('')}
 /* remote */
 async function initCaps(){const c=window.claude;if(!c||!c.use)return;
  await Promise.all(['user','db','room','assets','tmgame'].map(async n=>{try{CAP[n]=await c.use(n)}catch(e){CAP[n]=null}}))}
@@ -1839,17 +1851,18 @@ function drawToken(c,t,sx,sy,z,al,sc,rot,tint){
  c.restore();
  if(t.h&&!t.dead&&z>14){const fs=Math.max(11,z*.26);c.save();c.globalAlpha=Math.max(0,al);c.font=`700 ${fs}px "Alegreya Sans",sans-serif`;c.textAlign='center';c.textBaseline='top';const w=c.measureText(t.n).width;c.fillStyle='rgba(18,16,21,.8)';c.fillRect(cx-w/2-4,cy+r*.92,w+8,fs+4);c.fillStyle='#fff';c.fillText(t.n,cx,cy+r*.92+2);c.restore()}
 }
-function draw(cv,mode){
- const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+function draw(cv,mode,vp){if(!vp)return draw0(cv,mode,null);const c0=cv.getContext('2d');c0.save();try{draw0(cv,mode,vp)}finally{c0.restore()}}
+function draw0(cv,mode,vp){
+ const W=vp?vp.w:cv.clientWidth,H=vp?vp.h:cv.clientHeight;if(!W||!H)return;
  const dpr=devicePixelRatio||1,pw=Math.round(W*dpr),ph=Math.round(H*dpr);
- if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
- const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);
+ if(!vp&&(cv.width!==pw||cv.height!==ph)){cv.width=pw;cv.height=ph}
+ const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,vp?vp.x*dpr:0,vp?vp.y*dpr:0);if(vp){c.beginPath();c.rect(0,0,W,H);c.clip()}
  const T=now(),pl=mode!=='dm';DRAWPL=pl;
  c.fillStyle=pl?'#000':'#121015';c.fillRect(0,0,W,H);
  if(pl&&S.tv.black)return;
  let z,ox,oy;
- if(mode==='play'&&pcam.follow!=='table'&&!(pcam.follow==='hero'&&!myTok())){if(pcam.follow==='hero'){const t=myTok(),d=disp.get(t.id)||t;pcam.x=d.x+t.s/2-W/2/pcam.z;pcam.y=d.y+t.s/2-H/2/pcam.z}z=pcam.z;ox=pcam.x;oy=pcam.y}else if(pl){z=W/visCols();ox=S.tv.x;oy=S.tv.y}else{z=cam.z;ox=cam.x;oy=cam.y}
- if(cv.id==='tvc')lastTV={z,ox,oy,flip:false,W,H};
+ if(vp&&vp.cam){z=vp.cam.z;ox=vp.cam.x;oy=vp.cam.y}else if(mode==='play'&&pcam.follow!=='table'&&!(pcam.follow==='hero'&&!myTok())){if(pcam.follow==='hero'){const t=myTok(),d=disp.get(t.id)||t;pcam.x=d.x+t.s/2-W/2/pcam.z;pcam.y=d.y+t.s/2-H/2/pcam.z}z=pcam.z;ox=pcam.x;oy=pcam.y}else if(pl){z=W/visCols();ox=S.tv.x;oy=S.tv.y}else{z=cam.z;ox=cam.x;oy=cam.y}
+ if(cv.id==='tvc'&&!vp)lastTV={z,ox,oy,flip:false,W,H};
  ROOMI={};for(const r of S.rooms)if(r.img)ROOMI[r.id]=r;
  const SX=x=>(x-ox)*z,SY=y=>(y-oy)*z;
  c.save();
@@ -1975,8 +1988,8 @@ function frame(){
    else{const ctr=sh==='aura';x=ctr?cx:b.tx;y=ctr?cy:b.ty;a=Math.random()*6.283;v=((ctr?b.len+t.s/2:sh==='cube'?b.len*.6:b.len)/.5)*(.3+Math.random()*.7)}
    parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l,ml:l,r:.12+Math.random()*.15,pal:pk.pal})}}
  parts=parts.filter(p=>(p.l-=dt)>0);for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;if(!p.pal){p.vx*=.9;p.vy*=.9}}
- try{if(IS_TV||localTV)draw($('#tvc'),IS_PLAY?'play':'tv');
- if(!IS_TV){if(!localTV)draw($('#dm'),'dm');if(!localTV)withLive(()=>draw($('#prev'),'tv'))}}catch(e){if(!window.__drawErr){window.__drawErr=1;console.error(e)}}
+ try{if(IS_TV||localTV)drawTV($('#tvc'),IS_PLAY?'play':'tv');
+ if(!IS_TV){if(!localTV){draw($('#dm'),'dm');try{dmInsets()}catch(e){if(!window.__insErr){window.__insErr=1;console.error(e)}}}if(!localTV)withLive(()=>drawTV($('#prev'),'tv'))}}catch(e){if(!window.__drawErr){window.__drawErr=1;console.error(e)}}
  requestAnimationFrame(frame);
 }
 
@@ -1984,6 +1997,7 @@ function frame(){
 function hintFor(){
  if(tool==='fxp')return`<b>${FXK[fxKind].e} ${FXK[fxKind].n}</b> · ${FXH[fxKind]}${recId?' It waits for Play.':''} `+Object.keys(FXK).map(k=>`<button data-fk="${k}" aria-pressed="${k===fxKind}" title="${FXK[k].n}">${FXK[k].e}</button>`).join('');
  if(tool==='secret')return`<b>Secret</b> · Click a wall. Click it again to undo. `+[['door','Secret door'],['crack','Cracked wall'],['grate','Grate']].map(([k,n])=>`<button data-sk="${k}" aria-pressed="${k===secKind}">${n}</button>`).join('');
+ if(tool==='tele')return teleHint();
  if(tool==='send'&&sendIds)return`<b>Send ${sendIds.length>1?sendIds.length+' creatures':esc((S.tokens.find(o=>o.id===sendIds[0])||{}).n||'')}</b> · Click where they go. ${sendShow?'They appear and charge in.':'Hidden ones stay hidden while they move.'}${recId?' It waits for Play.':''} Esc cancels.`;
  if(tool==='army'&&armySpec)return`<b>Army of ${armyN()} ${esc(armySpec.n)}</b> · Click where they gather. They wait hidden until you reveal or send them. Esc cancels.`;
  if(tool==='keydrop'&&keyDrop)return`<b>${esc(keyDrop)}</b> · Tap the square where it lies. Players see it once that spot is revealed.`;
@@ -2000,7 +2014,7 @@ function hintFor(){
  const t=TOOLS.find(t=>t.id===tool)||TOOLS[0];return`<b>${t.n}</b> <span class="hd">· ${t.h}</span>`;
 }
 function setTool(id){
- tool=id;if(id!=='send')sendIds=null;if(id!=='army')armySpec=null;if(id!=='keydrop')keyDrop=null;if(id!=='mapimg')mapPic=null;if(id!=='token')pending=null;if(id!=='breath')breathTok=null;if(id!=='target')atkPend=null;if(id!=='call')callSrc=null;if(id!=='stamp')ghost=null;
+ tool=id;if(id!=='send')sendIds=null;if(id!=='tele')teleIds=null;if(id!=='army')armySpec=null;if(id!=='keydrop')keyDrop=null;if(id!=='mapimg')mapPic=null;if(id!=='token')pending=null;if(id!=='breath')breathTok=null;if(id!=='target')atkPend=null;if(id!=='call')callSrc=null;if(id!=='stamp')ghost=null;
  document.querySelectorAll('#tools button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===id));
  document.querySelectorAll('#cre button,#heroes button').forEach(b=>b.setAttribute('aria-pressed',id==='token'&&pending&&b.dataset.i===pending.key));
  document.querySelectorAll('#lib .chip').forEach(b=>b.setAttribute('aria-pressed',id==='stamp'&&ghost&&b.dataset.i===ghost.key));
@@ -2031,7 +2045,7 @@ function renderSel(){
  if(isObjTok(t)){b.innerHTML=head+hb+'<button data-a="del">Remove</button>';return}
  if(t.dead){b.innerHTML=head+hb+'<button data-a="revive">Revive</button><button data-a="del">Remove body</button>';return}
  const gtxt=grp.length>1?`<span class="grp">Group of ${grp.length}</span><button data-a="gsend">Send group</button>${grp.some(o=>o.hid)?'<button data-a="gcharge">Group charges in</button><button data-a="gshow">Reveal group</button>':'<button data-a="ghide">Hide group</button>'}<button data-a="gdel">Remove group</button>`:'';
- b.innerHTML=head+hb+`<button data-a="send">${t.hid?'Send (stays hidden)':'Send'}</button>${t.hid?'<button data-a="charge">Charge in</button>':''}`+(dragonKind(t)?`<button data-a="breath">Breathe ${dragonKind(t).w}</button>`:'')+'<button data-a="area">Area effect</button>'+(t.h?'':`<button data-a="call">Call more</button><button data-a="die">Dies</button>${canFly(t)?'<button data-a="fly">Flies off</button>':''}<button data-a="flee">${t.s<=1?'Scamper off':'Retreat'}</button>`)+'<button data-a="del">Remove</button>'+gtxt;
+ b.innerHTML=head+hb+`<button data-a="send">${t.hid?'Send (stays hidden)':'Send'}</button>${t.hid?'<button data-a="charge">Charge in</button>':''}`+(dragonKind(t)?`<button data-a="breath">Breathe ${dragonKind(t).w}</button>`:'')+'<button data-a="area">Area effect</button>'+(t.h?'<button data-a="tele">Teleport</button>':'')+(t.h?'':`<button data-a="call">Call more</button><button data-a="die">Dies</button>${canFly(t)?'<button data-a="fly">Flies off</button>':''}<button data-a="flee">${t.s<=1?'Scamper off':'Retreat'}</button>`)+'<button data-a="del">Remove</button>'+gtxt;
 }
 $('#selbar').addEventListener('click',e=>{const a0=e.target.dataset.a;if(!a0)return;
  if(a0==='dopen')return openDoor(selDoor);
@@ -2053,6 +2067,7 @@ $('#selbar').addEventListener('click',e=>{const a0=e.target.dataset.a;if(!a0)ret
  if(a0==='rreroll'){const r=S.rooms.find(o=>o.id===selLabel),L=r&&ROOMLOOT[r.pre||baseName(r.n)];if(!L)return;undoPush();const old=roomLoot(r).find(o=>o.n===L.n);if(old)old.loot=L.f().map(n=>({n}));else spawnChest(r,L.e,L.n,L.f());changed();toast('New loot rolled');return}
  const a=a0,t=S.tokens.find(t=>t.id===sel);if(!t)return;
  if(a==='douse'){douse([[t.x,t.y]]);changed();return}
+ if(a==='tele'){teleIds=[t.id];sel=null;renderSel();setTool('tele');return}
  if(a==='send'||a==='charge'){sendIds=[t.id];sendShow=a==='charge';setTool('send');return}
  if(a==='gsend'||a==='gcharge'){sendIds=S.tokens.filter(o=>o.grp===t.grp&&!o.dead&&!o.exit).map(o=>o.id);sendShow=a==='gcharge';setTool('send');return}
  if(a==='gshow'||a==='ghide'){const g=S.tokens.filter(o=>o.grp===t.grp&&!o.dead&&!o.exit);if(a==='gshow'&&recId){recordStep({k:'show',ids:g.map(o=>o.id)});return}undoPush();g.forEach(o=>o.hid=a==='ghide');changed();toast(a==='ghide'?'Group hidden':'Group revealed');return}
@@ -2141,7 +2156,7 @@ function renderCard(){
   card.innerHTML=`<div class="ch"><div><b>${esc(t.e+' '+t.n)}</b><small>${t.trap.armed?'Armed. Players can\'t see it.':'Sprung'}</small></div><button data-c="close" aria-label="Close">×</button></div><p>${esc(def.info||'')}</p><div class="row2">${t.trap.armed?'':'<button data-c="rearm">Re-arm it</button>'}<button data-c="tdel">Remove trap</button></div>`;return}
  if(t.link){const key=JSON.stringify(['l',t.link,t.n,mapsGet().length,linkToks().length]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&/SELECT|INPUT/.test(document.activeElement.tagName))return;cardKey=key;card.hidden=false;
   const here=linkToks().filter(o=>o!==t),cur=sMapId(),maps=mapsGet().filter(m=>m.id!==cur),v=t.link.map&&t.link.map!==cur?'m:'+t.link.map+(t.link.to?':'+t.link.to:''):t.link.to?'t:'+t.link.to:'';
-  card.innerHTML=`<div class="ch"><div><b>${esc(t.n)}</b><small>${t.link.k==='portal'?'Portal':/^s/.test(t.link.k)?'Stairs':'Ladder'}</small></div><button data-c="close" aria-label="Close">×</button></div><label class="note">Leads to <select data-c="lto"><option value="">Nowhere yet</option>${here.length?`<optgroup label="On this map">${here.map(o=>`<option value="t:${o.id}"${v==='t:'+o.id?' selected':''}>${esc(o.n)}${roomOfTok(o)?' in '+esc(roomOfTok(o)):''}</option>`).join('')}</optgroup>`:''}${maps.map(m=>{const ls=otherLinks(m.id);return`<optgroup label="${esc(m.n)}">${ls.map(o=>`<option value="m:${esc(m.id)}:${o.id}"${v==='m:'+m.id+':'+o.id?' selected':''}>${esc(o.n)}${o.room?' in '+esc(o.room):''}</option>`).join('')}<option value="m:${esc(m.id)}"${v==='m:'+m.id?' selected':''}>${esc(m.n)}: ${ls.length?'any matching spot':'its first room'}</option></optgroup>`}).join('')}</select></label><p class="mut">When a hero steps on it, the whole party ${esc(LVERB[t.link.k]||'goes through')} and comes out at the other end.${t.link.map?' On another map they arrive at its matching ladder, stairs or portal, or in its first room.':''}</p><label class="note">Name <input data-c="lname" value="${esc(t.n)}"></label><div class="row2"><button data-c="lgo">Send the party now</button>${v.startsWith('t:')||/^m:[^:]+:\d+$/.test(v)?'<button data-c="lback">Link both ways</button>':''}</div>`;return}
+  card.innerHTML=`<div class="ch"><div><b>${esc(t.n)}</b><small>${t.link.k==='portal'?'Portal':/^s/.test(t.link.k)?'Stairs':'Ladder'}</small></div><button data-c="close" aria-label="Close">×</button></div><label class="note">Leads to <select data-c="lto"><option value="">Nowhere yet</option>${here.length?`<optgroup label="On this map">${here.map(o=>`<option value="t:${o.id}"${v==='t:'+o.id?' selected':''}>${esc(o.n)}${roomOfTok(o)?' in '+esc(roomOfTok(o)):''}</option>`).join('')}</optgroup>`:''}${maps.map(m=>{const ls=otherLinks(m.id);return`<optgroup label="${esc(m.n)}">${ls.map(o=>`<option value="m:${esc(m.id)}:${o.id}"${v==='m:'+m.id+':'+o.id?' selected':''}>${esc(o.n)}${o.room?' in '+esc(o.room):''}</option>`).join('')}<option value="m:${esc(m.id)}"${v==='m:'+m.id?' selected':''}>${esc(m.n)}: ${ls.length?'any matching spot':'its first room'}</option></optgroup>`}).join('')}</select></label><label class="note"><input type="checkbox" data-c="lparty"${t.link.party?' checked':''}> The whole party goes together</label><p class="mut">When a hero steps on it, ${t.link.party?'the whole party '+esc(LVERB[t.link.k]||'goes through'):'only that hero '+esc(LVERB[t.link.k]||'goes through')+'. The rest stay until they step on it too'}.${t.link.map?' On another map they arrive at its matching ladder, stairs or portal, or in its first room.':''}</p><label class="note">Name <input data-c="lname" value="${esc(t.n)}"></label><div class="row2"><button data-c="lgo">Send the party now</button>${v.startsWith('t:')||/^m:[^:]+:\d+$/.test(v)?'<button data-c="lback">Link both ways</button>':''}</div>`;return}
  if(t.h){const h=heroOf(t.h);if(h){const key=JSON.stringify(['h',h,cardLog[0],t.caged,S.tokens.filter(v=>v.caged).map(v=>v.id+':'+v.x+','+v.y)]);if(key===cardKey&&!card.hidden)return;if(card.contains(document.activeElement)&&document.activeElement.tagName==='INPUT')return;cardKey=key;card.hidden=false;
   card.innerHTML=`<div class="ch"><div><b>${esc(h.n)}</b><small>${esc(h.cls||'Hero')}</small></div><button data-c="close" aria-label="Close">×</button></div>${cageHTML(t,false)}${cardLog.length?`<div class="log">${cardLog.map(l=>`<div>${l}</div>`).join('')}</div>`:''}<div class="row2"><input id="hpamt" type="number" inputmode="numeric" min="0" placeholder="Amount" aria-label="Hit points"><button data-c="hurt">Damage</button><button data-c="heal">Heal</button></div>`+sheetHTML(h,true)+(casterSC(t)?spellsHTML(casterSC(t)):'')+'<p class="mut">Edit the full sheet under Heroes in the side panel.</p>';return}}
  const m=monOf(t),ef=m&&effM(t,m),key=JSON.stringify([t.caged,t.cond,S.tokens.filter(v=>v.caged).map(v=>v.id+':'+v.x+','+v.y),tokPic(t),t.su,Object.keys(SPL).length>0,t.id,t.n,t.ov,editId,S.monOv&&m&&S.monOv[m.i],t.hp,t.dead,t.looted,t.loot,cardLog[0],cardLog.length,!!m]);
@@ -2373,7 +2388,7 @@ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement
 const cellAt=e=>{const r=dm.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;return{mx,my,x:Math.floor(mx/cam.z+cam.x),y:Math.floor(my/cam.z+cam.y)}};
 dm.addEventListener('contextmenu',e=>e.preventDefault());
 dm.addEventListener('pointerdown',e=>{
- if(localTV)return;try{dm.setPointerCapture(e.pointerId)}catch(err){}
+ if(localTV)return;if(e.button===0&&insetTap(e.offsetX,e.offsetY))return;try{dm.setPointerCapture(e.pointerId)}catch(err){}
  if(e.pointerType==='touch'){dtp.set(e.pointerId,{x:e.clientX,y:e.clientY});if(dtp.size===2){if(drag&&drag.k==='tok'&&drag.moved){drag.t.x=drag.ox;drag.t.y=drag.oy;changed()}drag=null;const[a,b]=[...dtp.values()];dpinch={d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),z:cam.z,mx:(a.x+b.x)/2,my:(a.y+b.y)/2,cx:cam.x,cy:cam.y};return}if(dtp.size>2)return}
  const p=cellAt(e);hover=p;
  const pan={k:'pan',mx:p.mx,my:p.my,cx:cam.x,cy:cam.y};
@@ -2398,6 +2413,7 @@ dm.addEventListener('pointerdown',e=>{
  else if(tool==='call'&&callSrc){const t=S.tokens.find(o=>o.id===callSrc);if(t)reinforce(t,callN,p.x,p.y);setTool('select')}
  else if(tool==='fxp'){if(FXK[fxKind].click)makeEffect(fxKind,[[p.x,p.y]]);else{drag={k:'fx',cells:new Map(),last:p};fxBrush(p.x,p.y)}}
  else if(tool==='secret')applySecret(p.x,p.y);
+ else if(tool==='tele'){if(!teleIds||!teleIds.length)return toast('Pick at least one hero first');if(teleport(teleIds,p.x,p.y))setTool('select')}
  else if(tool==='send'&&sendIds){const ids=sendIds,sh=sendShow;if(recId){recordStep({k:'march',ids,to:[p.x,p.y],show:sh});const sc=curScene();if(sc){for(const st of sc.steps)if(st.k==='show')st.ids=st.ids.filter(id=>!ids.includes(id));sc.steps=sc.steps.filter(st=>st.k!=='show'||st.ids.length);renderScenes()}}else{const n=marchTo(ids,p.x,p.y,sh);if(n)toast(`${n>1?n+' creatures':'It'} ${sh?'charge':'move'} toward that spot`)}setTool('select')}
  else if(tool==='army'&&armySpec){makeArmy(armySpec,armyN(),p.x,p.y);setTool('select')}
  else if(tool==='keydrop'&&keyDrop){if(!passCell(p.x,p.y))toast('Click a floor square');else{undoPush();spawnItem(keyDrop,p.x,p.y);changed();toast(`${keyDrop} placed`);if(!placeMore)setTool('select')}}
@@ -2436,7 +2452,7 @@ function endDrag(){
  if(drag.k==='ghost'){const mv=drag.moved,sh=drag.shift;drag=null;if(!mv)placeGhost(sh);setCursor();return}
  if(drag.k==='fx'){const cs=[...drag.cells.values()];drag=null;makeEffect(fxKind,cs);setCursor();return}
  if((drag.k==='tok'||drag.k==='label')&&!drag.moved)U.pop();
- if(drag.k==='tok'&&drag.moved)checkTrapAt(drag.t);
+ if(drag.k==='tok'&&drag.moved&&dmMoveOk(drag.t,drag.ox,drag.oy))checkTrapAt(drag.t);
  if(drag.k==='pan'&&drag.click&&Math.abs(cam.x-drag.cx)+Math.abs(cam.y-drag.cy)<.05){const t=S.tokens.find(o=>o.id===drag.click.id);if(t&&passCell(drag.click.x,drag.click.y))goTo(t,drag.click.x,drag.click.y);else{sel=null;renderSel()}}
  if(drag.k==='ruler'){if(ruler)fx('ruler',{a:ruler.a,b:ruler.b});ruler=null}
  if(drag.k==='tv'){S.tv.x=Math.round(S.tv.x);S.tv.y=Math.round(S.tv.y);changed()}
@@ -2530,17 +2546,17 @@ const LVERB={portal:'steps into the portal',up:'climbs the ladder',down:'climbs 
 function linkToks(st){return(st||S).tokens.filter(t=>t.link)}
 function autoLink(t){const o=linkToks().filter(x=>x!==t&&x.link.k===LOPP[t.link.k]&&!x.link.to&&!x.link.map);if(o.length===1){o[0].link.to=t.id;t.link.to=o[0].id;toast(`Linked to ${o[0].n}. Change it on its card.`)}}
 function linkCheck(t){if(!t||!t.h||t.trav)return;const L=S.tokens.find(o=>o.link&&!o.hid&&o.x===t.x&&o.y===t.y);if(L)travel(L,t)}
-function travel(L,who){const lk=L.link;let tg=null;if(lk.map&&lk.map!==sMapId())tg={map:lk.map,tid:lk.to||null};else{const o=S.tokens.find(x=>x.id===lk.to&&x.link);if(o)tg={tok:o}}
+function travel(L,who,all){const lk=L.link;let tg=null;if(lk.map&&lk.map!==sMapId())tg={map:lk.map,tid:lk.to||null};else{const o=S.tokens.find(x=>x.id===lk.to&&x.link);if(o)tg={tok:o}}
  if(!tg){toast(`${L.n} doesn't lead anywhere yet. Pick where it goes on its card.`);return}
- const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit&&!t.hid),T0=now();hs.forEach(t=>{t.trav={at:T0,k:lk.k,x:L.x,y:L.y};delete t.arr;delete t.walk});
- fx('travel',{k:lk.k,x:L.x,y:L.y,h:`<b>${esc(who?who.n:'The party')} ${LVERB[lk.k]||'goes through'}</b><small>The party follows${tg.map?' to '+esc(mapName(tg.map)):''}.</small>`});changed();
- const ids=hs.map(t=>t.id);later(()=>{if(tg.tok)arriveAt(tg.tok,ids,lk.k);else crossMap(tg.map,lk.k,ids,tg.tid)},1200)}
+ const allH=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit&&!t.hid),party=!!(all||lk.party||!who),hs=party?allH:[who],rest=allH.filter(t=>!hs.includes(t)),solo=!party&&rest.length>0,T0=now();hs.forEach(t=>{t.trav={at:T0,k:lk.k,x:L.x,y:L.y};delete t.arr;delete t.walk});
+ fx('travel',{k:lk.k,x:L.x,y:L.y,h:`<b>${esc(who?who.n:'The party')} ${LVERB[lk.k]||'goes through'}</b><small>${solo?'Alone. The others stay here'+(tg.map?'. They are now on '+esc(mapName(tg.map)):'')+'.':'The party follows'+(tg.map?' to '+esc(mapName(tg.map)):'')+'.'}</small>`});changed();
+ const ids=hs.map(t=>t.id);later(()=>{if(tg.tok)arriveAt(tg.tok,ids,lk.k,solo);else if(solo)sendAway(tg.map,lk.k,ids,tg.tid);else crossMap(tg.map,lk.k,ids,tg.tid)},1200)}
 function spotsNear(x0,y0,n,avoid){const out=[],seen=new Set([K(x0,y0)]),q=[[x0,y0]],taken=new Set(S.tokens.filter(o=>!o.exit&&!o.item&&!o.trap&&!avoid.includes(o.id)).map(o=>K(o.x,o.y)));
  while(q.length&&out.length<n&&seen.size<4000){const[x,y]=q.shift();for(let j=-1;j<2;j++)for(let i=-1;i<2;i++){const nx=x+i,ny=y+j,k=K(nx,ny);if(seen.has(k))continue;seen.add(k);if(!passCell(nx,ny))continue;q.push([nx,ny]);if(!taken.has(k))out.push([nx,ny])}}
  while(out.length<n)out.push([x0,y0]);return out.slice(0,n)}
-function arriveAt(tgt,ids,k){const hs=ids.map(id=>S.tokens.find(o=>o.id===id)).filter(Boolean),sp=spotsNear(tgt.x,tgt.y,hs.length,ids),T0=now();
+function arriveAt(tgt,ids,k,noCam){const hs=ids.map(id=>S.tokens.find(o=>o.id===id)).filter(Boolean),sp=spotsNear(tgt.x,tgt.y,hs.length,ids),T0=now();
  hs.forEach((t,i)=>{t.x=sp[i][0];t.y=sp[i][1];delete t.trav;t.arr={at:T0+i*150,k};disp.delete(t.id)});
- reveal(flood(tgt.x,tgt.y));const c=S.cells[K(tgt.x,tgt.y)],r=c&&S.rooms.find(o=>o.id===c.r);if(r&&r.n!=='Passages')fitRoom(r);else{S.tv.x=Math.round(tgt.x-visCols()/2);S.tv.y=Math.round(tgt.y-visRows()/2)}
+ reveal(flood(tgt.x,tgt.y));const c=S.cells[K(tgt.x,tgt.y)],r=c&&S.rooms.find(o=>o.id===c.r);if(noCam){}else if(r&&r.n!=='Passages')fitRoom(r);else{S.tv.x=Math.round(tgt.x-visCols()/2);S.tv.y=Math.round(tgt.y-visRows()/2)}
  fx('arrive',{x:tgt.x,y:tgt.y,k});changed()}
 function crossMap(id,k,ids,tid){const from=sMapId(),moving=ids.map(i=>S.tokens.find(o=>o.id===i)).filter(Boolean);
  const ns=loadMapState(id);if(!ns||!ns.cells){moving.forEach(t=>delete t.trav);changed();return toast('That map is empty. Build it first.')}
@@ -2549,7 +2565,7 @@ function crossMap(id,k,ids,tid){const from=sMapId(),moving=ids.map(i=>S.tokens.f
  if(live&&id===ensureMaps().c){saveMapState(bgLive.id,S);bgLive.S=S;const target=editS;bgLive=null;try{localStorage.removeItem(MK+'-live')}catch(e){}S=target;editS=target;bgBar();renderMaps()}
  else if(live){saveMapState(bgLive.id,S);const st=Object.assign(blank(),ns);campaignFrom(S,st);S=st;bgLive.id=id;bgLive.S=st;fixNid();try{localStorage.setItem(MK+'-live',id)}catch(e){}bgBar();renderMaps()}
  else{switchMap(id)}
- S.tokens=S.tokens.filter(t=>!t.h);fixNid();const T0=now();
+ {const hset=new Set(moving.map(t=>t.h));S.tokens=S.tokens.filter(t=>!t.h||!hset.has(t.h))}fixNid();const T0=now();if(typeof MHC==='object'&&MHC)delete MHC[from];
  for(const t of moving){t.id=S.nid++;delete t.trav;delete t.walk;t.arr={at:T0,k};S.tokens.push(t)}
  const opp=LOPP[k];const arr=(tid&&S.tokens.find(t=>t.id===tid&&t.link))||S.tokens.find(t=>t.link&&t.link.map===from)||S.tokens.find(t=>t.link&&t.link.k===opp)||S.tokens.find(t=>t.link);
  if(arr)arriveAt(arr,moving.map(t=>t.id),k);
@@ -2871,10 +2887,11 @@ $('#ain').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.prev
 $('#astop').addEventListener('click',()=>{if(AST.ctl)AST.ctl.abort()});
 $('#aclear').addEventListener('click',()=>{if(AST.busy)return;AST.turns=[];astRender()});
 card.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const t=S.tokens.find(o=>o.id===sel);if(!t||!t.link)return;
- if(b.dataset.c==='lgo'){const h=S.tokens.find(o=>o.h&&!o.dead&&!o.hid);if(!h)return toast('Put a hero on the map first');travel(t,h)}
+ if(b.dataset.c==='lgo'){const h=S.tokens.find(o=>o.h&&!o.dead&&!o.hid);if(!h)return toast('Put a hero on the map first');travel(t,h,true)}
  if(b.dataset.c==='lback'){if(t.link.map&&t.link.map!==sMapId()){if(linkBackOther(t))toast('Linked both ways');cardKey='';renderCard();return}const o=S.tokens.find(x=>x.id===t.link.to);if(o&&o.link){o.link.to=t.id;o.link.map=null;changed();cardKey='';renderCard();toast('Linked both ways')}}});
 card.addEventListener('change',e=>{const el=e.target,t=S.tokens.find(o=>o.id===sel);if(!t)return;
  if(el.dataset.c==='lto'&&t.link){const v=el.value;undoPush();t.link.to=null;t.link.map=null;if(v.startsWith('t:'))t.link.to=+v.slice(2);if(v.startsWith('m:')){const[mid,tid]=v.slice(2).split(':');t.link.map=mid;if(tid)t.link.to=+tid}el.blur();cardKey='';changed();renderCard();toast(v?'Linked':'Unlinked')}
+ if(el.dataset.c==='lparty'&&t.link){t.link.party=el.checked;changed();cardKey='';renderCard()}
  if(el.dataset.c==='lname'){t.n=el.value.trim().slice(0,40)||t.n;changed()}
  if(el.dataset.c==='note'){t.note=el.value.slice(0,1500);changed();toast('Saved. Players can read it when they tap it.')}});
 card.addEventListener('focusin',e=>{if(e.target.id==='lootin'&&!$('#lootlist').options.length)$('#lootlist').innerHTML=[...WPN(),'Shield','Leather armor','Chain shirt','Chain mail','Plate armor','Potion of healing','Potion of greater healing','Spell scroll','Rope (50 ft)','Torch','Rations (5 days)','Thieves\' tools','Iron key','Old map','Sealed letter','Silver ring worth 25 gp','Gem worth 50 gp','Holy water','Antitoxin'].map(n=>`<option value="${esc(n)}">`).join('')});
@@ -2934,7 +2951,7 @@ function monsterMenu(t){const m=monOf(t),mx=t.mhp||(m?effM(t,m).mhp:0),word=t.de
 function setupTV(){
   const cv=$('#tvc');
   const ptrs=new Map();let pd=null,pinch=null;
-  const toCell=e=>{const r=cv.getBoundingClientRect(),L=lastTV||{z:r.width/tvCols(),ox:S.tv.x,oy:S.tv.y,flip:false};let mx=IS_PLAY?e.clientX-r.left:e.offsetX,my=IS_PLAY?e.clientY-r.top:e.offsetY;if(L.flip){mx=r.width-mx;my=r.height-my}return{x:mx/L.z+L.ox,y:my/L.z+L.oy}};
+  const toCell=e=>{const r=cv.getBoundingClientRect(),L=lastTV||{z:r.width/tvCols(),ox:S.tv.x,oy:S.tv.y,flip:false};let mx=IS_PLAY?e.clientX-r.left:e.offsetX,my=IS_PLAY?e.clientY-r.top:e.offsetY;if(L.flip){mx=r.width-mx;my=r.height-my}if(lastPanes){const pn=lastPanes.find(q=>mx>=q.x&&mx<q.x+q.w&&my>=q.y&&my<q.y+q.h);if(pn)return{x:(mx-pn.x)/pn.cam.z+pn.cam.x,y:(my-pn.y)/pn.cam.z+pn.cam.y}}return{x:mx/L.z+L.ox,y:my/L.z+L.oy}};
   const unfollow=()=>{if(pcam.follow&&lastTV){pcam={x:lastTV.ox,y:lastTV.oy,z:lastTV.z,follow:false};setFollowBtn()}};
   cv.addEventListener('pointerdown',e=>{ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});try{cv.setPointerCapture(e.pointerId)}catch(err){}
    if(ptrs.size===2&&IS_PLAY){const[a,b]=[...ptrs.values()];if(pcam.follow==='table')unfollow();pinch={d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),z:pcam.z};td=null;pd=null;return}
@@ -3087,7 +3104,7 @@ function linkName(base,x,y,roomN){base=String(base||'Link').replace(/ \d+$/,'');
  let n=rn?`${base} (${rn})`:base;if(!used.has(n))return n;for(let i=2;i<99;i++){const m=`${n} ${i}`;if(!used.has(m))return m}return n}
 function otherLinks(mid){const st=bgLive&&bgLive.id===mid?bgLive.S:loadMapState(mid);if(!st||!st.tokens)return[];return st.tokens.filter(t=>t.link).map(t=>{const c=(st.cells||{})[K(t.x,t.y)],r=c&&(st.rooms||[]).find(o=>o.id===c.r);return{id:t.id,n:t.n,room:r&&r.n!=='Passages'&&!t.n.includes(r.n)?r.n:''}})}
 function linkBackOther(t){const mid=t.link.map,live=bgLive&&bgLive.id===mid,st=live?bgLive.S:loadMapState(mid);if(!st)return false;const o=(st.tokens||[]).find(x=>x.id===t.link.to&&x.link);if(!o){toast('Pick a ladder or portal on that map first');return false}o.link.to=t.id;o.link.map=sMapId();if(live){changed();pushTV()}else saveMapState(mid,st);return true}
-function heroMoved(t){if(!t||!t.h||(S.opts||{}).autoreveal===false)return;const f=flood(t.x,t.y);for(const k of f)if(!S.fog[k]){reveal(f);return}}
+function heroMoved(t){if(!t||!t.h||(S.opts||{}).autoreveal===false)return;let f=flood(t.x,t.y);const c0=S.cells[K(t.x,t.y)];if(c0&&(c0.t==='grate'||c0.t==='door')){const all=new Set(f);for(const[i,j]of[[1,0],[-1,0],[0,1],[0,-1]])if(passCell(t.x+i,t.y+j))for(const k of flood(t.x+i,t.y+j))all.add(k);f=all}for(const k of f)if(!S.fog[k]){reveal(f);return}}
 if(!IS_TV){$('#autorev').addEventListener('change',e=>{S.opts=S.opts||{};S.opts.autoreveal=e.target.checked;changed()});setTimeout(()=>{$('#autorev').checked=(S.opts||{}).autoreveal!==false},120)}
 /* ---------- surprises inside coffins, crates and chests ---------- */
 const CTRAPS={needle:{n:'Poison needle',save:'CON',dc:13,dmg:'1d4',ty:'poison',cond:'Poisoned'},darts:{n:'Dart trap',save:'DEX',dc:13,dmg:'2d4',ty:'piercing'},blade:{n:'Spring blade',save:'DEX',dc:14,dmg:'2d6',ty:'slashing'},gas:{n:'Poison gas',save:'CON',dc:13,dmg:'2d6',ty:'poison',cond:'Poisoned',area:1,fx:'gas'},fire:{n:'Fire rune',save:'DEX',dc:13,dmg:'3d6',ty:'fire',half:1,area:1,fx:'explode'},curse:{n:'Necrotic curse',save:'WIS',dc:13,dmg:'2d8',ty:'necrotic',cond:'Frightened'},alarm:{n:'Alarm',alarm:1}};
@@ -3111,6 +3128,97 @@ function springContainer(o,x,y,a,what){let hit=false;const msgs=[];
  if(hit){if(a)sel=a.id;logC(msgs.map(esc).join('<br>'));{const ttl=msgs.find(q=>/burst/i.test(q))||msgs.find(q=>/trapped|alarm/i.test(q))||msgs[0],rest=msgs.filter(q=>q!==ttl);fx('banner',{h:`<b>${esc(ttl)}</b>${rest.length?`<small>${esc(rest.join(' · '))}</small>`:''}`})};renderHeroes();changed()}
  return hit}
 document.addEventListener('focusin',e=>{if(e.target.id==='slurk'){const dl=$('#monlist');if(dl&&!dl.options.length&&MON.length)dl.innerHTML=MON.map(m=>`<option value="${esc(m.n)}">`).join('')}});
+
+/* ---------- split party, teleport, split views ---------- */
+var teleIds=null,lastPanes=null,insetR=[],insetT=0,insetCv=null,MHC={},mvPend=null,splitT=0;
+var dmV={m:'off',list:[]};try{Object.assign(dmV,JSON.parse(localStorage.getItem('tm-dmviews')||'{}'))}catch(e){}
+function saveDmV(){try{localStorage.setItem('tm-dmviews',JSON.stringify(dmV))}catch(e){}}
+function cheb(ax,ay,bx,by){return Math.max(Math.abs(ax-bx),Math.abs(ay-by))}
+function dmMoveOk(t,ox,oy){
+ if(!t||!t.h||!(S.init&&S.init.on)||(S.opts||{}).dmspeed===false)return true;
+ const d=cheb(t.x,t.y,ox,oy)*5,left=moveLeft(t);if(d<=left){t.mv=(t.mv||0)+d;return true}
+ const nx=t.x,ny=t.y;t.x=ox;t.y=oy;disp.delete(t.id);changed();mvPend={id:t.id,x:nx,y:ny,d};
+ const el=$('#mvask');el.innerHTML=`<span>${esc(t.n)} has <b>${left} ft</b> left. That move is ${d} ft.</span><button data-mv="go">Move anyway</button><button data-mv="no">Keep it here</button>`;el.hidden=false;return false}
+if(!IS_TV)$('#mvask').addEventListener('click',e=>{const a=e.target.dataset.mv;if(!a)return;const el=$('#mvask');el.hidden=true;const m=mvPend;mvPend=null;if(a!=='go'||!m)return;const t=S.tokens.find(o=>o.id===m.id);if(!t)return;undoPush();t.x=m.x;t.y=m.y;t.mv=(t.mv||0)+m.d;disp.delete(t.id);checkTrapAt(t);changed();renderSel()});
+function heroNames(hs){const n=hs.map(t=>t.n);return n.length<3?n.join(' and '):n.slice(0,-1).join(', ')+' and '+n[n.length-1]}
+function teleHint(){const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit);teleIds=teleIds||[];
+ return`<b>✨ Teleport</b> · Pick heroes, then tap where they appear. Esc cancels. `+hs.map(t=>`<button data-tp="${t.id}" aria-pressed="${teleIds.includes(t.id)}">${esc(t.n)}</button>`).join('')+(hs.length>1?`<button data-tp="all">${hs.every(t=>teleIds.includes(t.id))?'None':'All'}</button>`:'')}
+function teleport(ids,x,y){const hs=ids.map(i=>S.tokens.find(o=>o.id===i)).filter(t=>t&&!t.dead&&!t.exit);if(!hs.length){toast('Pick at least one hero first');return false}
+ if(!passCell(x,y)){toast('Pick an open floor square');return false}
+ undoPush();const T0=now();hs.forEach(t=>{t.trav={at:T0,k:'portal',x:t.x,y:t.y};delete t.walk;delete t.arr});
+ fx('travel',{k:'portal',x:hs[0].x,y:hs[0].y,h:`<b>✨ ${esc(heroNames(hs))} ${hs.length>1?'vanish':'vanishes'}</b><small>A flash of magic pulls ${hs.length>1?'them':'them'} away.</small>`});changed();
+ const idl=hs.map(t=>t.id);later(()=>{arriveAt({x,y},idl,'portal',true);for(const id of idl){const t=S.tokens.find(o=>o.id===id);if(t){heroMoved(t);disp.delete(t.id)}}changed()},900);
+ toast(`${heroNames(hs)} will appear there`);return true}
+if(!IS_TV){
+ $('#hint').addEventListener('click',e=>{const tp=e.target.dataset&&e.target.dataset.tp;if(!tp||tool!=='tele')return;const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit);teleIds=teleIds||[];
+  if(tp==='all')teleIds=hs.every(t=>teleIds.includes(t.id))?[]:hs.map(t=>t.id);else{const id=+tp;teleIds=teleIds.includes(id)?teleIds.filter(x=>x!==id):[...teleIds,id]}$('#hint').innerHTML=teleHint()+(matchMedia('(pointer:coarse)').matches?'<button class="hdone" data-hdone="1">Done</button>':'')});
+ $('#telebtn').addEventListener('click',()=>{const hs=withLive(()=>S.tokens.filter(t=>t.h&&!t.dead&&!t.exit));if(!hs.length)return toast('Put a hero on the map first');teleIds=hs.map(t=>t.id);sel=null;renderSel();setTool('tele');const as=document.querySelector('aside');if(as)as.classList.remove('open')});
+}
+function sendAway(mid,k,ids,tid){const moving=ids.map(i=>S.tokens.find(o=>o.id===i)).filter(Boolean);if(!moving.length)return;
+ const{c}=ensureMaps(),mem=bgLive&&mid===c?((S===bgLive.S?editS:S)||null):null,st=mem||loadMapState(mid);
+ if(!st||!st.cells){moving.forEach(t=>delete t.trav);changed();return toast('That map is empty. Build it first.')}
+ const from=sMapId();S.tokens=S.tokens.filter(t=>!moving.includes(t));const keep=S;
+ S=st;try{S.tokens=S.tokens||[];S.fog=S.fog||{};S.rooms=S.rooms||[];const hset=new Set(moving.map(t=>t.h));S.tokens=S.tokens.filter(t=>!t.h||!hset.has(t.h));fixNid();
+  const opp=LOPP[k],arr=(tid&&S.tokens.find(t=>t.id===tid&&t.link))||S.tokens.find(t=>t.link&&t.link.map===from)||S.tokens.find(t=>t.link&&t.link.k===opp)||S.tokens.find(t=>t.link);
+  let x0=0,y0=0;if(arr){x0=arr.x;y0=arr.y}else{const r=S.rooms.find(o=>o.n!=='Passages');if(r){x0=Math.floor(r.x+r.w/2);y0=Math.floor(r.y+r.h/2)}}
+  const sp=spotsNear(x0,y0,moving.length,[]);reveal(flood(x0,y0));const T0=now();
+  moving.forEach((t,i)=>{t.id=S.nid++;delete t.trav;delete t.walk;t.arr={at:T0,k};t.x=sp[i][0];t.y=sp[i][1];S.tokens.push(t)})}
+ finally{S=keep}
+ if(!mem)saveMapState(mid,st);delete MHC[mid];changed();renderMaps();
+ toast(`${heroNames(moving)} ${moving.length>1?'are':'is'} now on ${mapName(mid)}. Press Play on TV there to run them.`)}
+function mapHeroes(id){if(!MHC)MHC={};let raw=null;try{raw=localStorage.getItem('dmtable-map-'+id)}catch(e){}if(!raw)return[];const c=MHC[id];if(c&&c.l===raw.length&&c.r0===raw.slice(0,64))return c.h;let h=[];try{h=(JSON.parse(raw).tokens||[]).filter(t=>t.h&&!t.dead&&!t.exit).map(t=>t.n)}catch(e){}MHC[id]={l:raw.length,r0:raw.slice(0,64),h};return h}
+function heroGroups(tv){const hs=S.tokens.filter(t=>t.h&&!t.dead&&!t.exit&&(!tv||!t.hid)),seen=new Set(),out=[];
+ for(const h of hs){if(seen.has(h.id))continue;seen.add(h.id);const g=[h];for(let i=0;i<g.length;i++)for(const o of hs)if(!seen.has(o.id)&&cheb(o.x,o.y,g[i].x,g[i].y)<=12){seen.add(o.id);g.push(o)}out.push(g)}
+ return out.sort((a,b)=>b.length-a.length)}
+function specTarget(sp){if(!sp)return null;
+ if(sp.g){let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const t of sp.g){const d=disp.get(t.id)||t;x0=Math.min(x0,d.x);y0=Math.min(y0,d.y);x1=Math.max(x1,d.x+t.s);y1=Math.max(y1,d.y+t.s)}return{cx:(x0+x1)/2,cy:(y0+y1)/2,span:[x1-x0,y1-y0],cap:heroNames(sp.g)}}
+ const v=String(sp.v||''),i=v.indexOf(':'),k=v.slice(0,i),id=v.slice(i+1);
+ if(k==='h'){const t=S.tokens.find(o=>o.h&&String(o.h)===id&&!o.exit);if(!t)return null;const d=disp.get(t.id)||t;return{cx:d.x+t.s/2,cy:d.y+t.s/2,span:[t.s,t.s],cap:t.n}}
+ if(k==='r'){const r=S.rooms.find(o=>String(o.id)===id);if(!r)return null;return{cx:r.x+r.w/2,cy:r.y+r.h/2,span:[r.w,r.h],cap:r.n}}return null}
+function tvPanes(W,H,mode){const sp=S.tv.split;if(!sp||!sp.m||sp.m==='off')return null;if(mode==='play'&&pcam.follow!=='table')return null;
+ let tg;if(sp.m==='auto'){const gs=heroGroups(true);if(gs.length<2)return null;tg=gs.slice(0,4).map(g=>specTarget({g}))}
+ else{const n=Math.max(2,Math.min(4,+sp.m||2));tg=[];for(let i=0;i<n;i++){const v=(sp.p||[])[i];tg.push((v&&specTarget({v}))||{cx:S.tv.x+visCols()/2,cy:S.tv.y+visRows()/2,cap:''})}}
+ tg=tg.filter(Boolean);if(tg.length<2)return null;
+ const n=tg.length,cols=n===2?(W>=H?2:1):2,rows=Math.ceil(n/cols),pw=W/cols,ph=H/rows,z=W/visCols();
+ return tg.map((t,i)=>{const r=Math.floor(i/cols),ci=i%cols,x=ci*pw,y=r*ph,w=(i===n-1&&n%cols)?W-x:pw;return{x,y,w,h:ph,cam:{z,x:t.cx-w/2/z,y:t.cy-ph/2/z},cap:t.cap}})}
+function drawTV(cv,mode){const W=cv.clientWidth,H=cv.clientHeight;let ps=null;
+ if(W&&H&&!S.tv.black){try{ps=tvPanes(W,H,mode)}catch(e){ps=null}}
+ if(cv.id==='tvc')lastPanes=ps;if(!ps)return draw(cv,mode);
+ const dpr=devicePixelRatio||1,pw=Math.round(W*dpr),ph=Math.round(H*dpr);if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph}
+ for(const p of ps)draw(cv,mode,p);
+ const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.strokeStyle='#050407';c.lineWidth=Math.max(3,W/300);for(const p of ps)c.strokeRect(p.x,p.y,p.w,p.h);
+ const fs=Math.max(10,Math.min(16,W/60));c.font=`600 ${fs}px system-ui,sans-serif`;for(const p of ps){if(!p.cap)continue;const cap=String(p.cap).slice(0,40),tw=c.measureText(cap).width;const cx0=p.x+p.w/2-(tw+fs)/2;c.fillStyle='rgba(0,0,0,.72)';c.fillRect(cx0,p.y+6,tw+fs,fs*1.7);c.fillStyle='#ffe7a8';c.fillText(cap,cx0+fs/2,p.y+6+fs*1.2)}}
+function dmInsets(){insetR=[];if(IS_TV||localTV||dmV.m==='off')return;const cv=$('#dm'),W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;
+ const tg=withLive(()=>{let sp;if(dmV.m==='auto'){const gs=heroGroups(false);if(gs.length<2)return[];sp=gs.slice(0,3).map(g=>({g}))}else sp=(dmV.list||[]).filter(Boolean).slice(0,3).map(v=>({v}));return sp.map(specTarget).filter(Boolean)});
+ if(!tg.length)return;if(!insetCv)insetCv=[0,1,2].map(()=>document.createElement('canvas'));
+ const w=Math.round(Math.min(280,Math.max(140,W*.26))),h=Math.round(w*.66),dpr=devicePixelRatio||1,T=now(),redo=T-insetT>110;if(redo)insetT=T;
+ const c=cv.getContext('2d'),keep=labelRects;
+ tg.forEach((t,i)=>{const x=10,y=10+i*(h+10);if(y+h>H-70)return;const oc=insetCv[i];
+  const z=Math.max(8,Math.min(26,Math.min(w/((t.span||[1])[0]+6),h/((t.span||[1,1])[1]+6))));
+  if(redo){const bw=Math.round(w*dpr),bh=Math.round(h*dpr);if(oc.width!==bw||oc.height!==bh){oc.width=bw;oc.height=bh}withLive(()=>draw(oc,'dm',{x:0,y:0,w,h,cam:{z,x:t.cx-w/2/z,y:t.cy-h/2/z}}))}
+  c.setTransform(dpr,0,0,dpr,0,0);c.drawImage(oc,x,y,w,h);c.strokeStyle='#3fd0b6';c.lineWidth=2;c.strokeRect(x+1,y+1,w-2,h-2);
+  c.font='600 12px system-ui,sans-serif';const cap=String(t.cap||'').slice(0,34),tw=c.measureText(cap).width;c.fillStyle='rgba(11,29,26,.88)';c.fillRect(x+2,y+h-21,tw+12,19);c.fillStyle='#3fd0b6';c.fillText(cap,x+8,y+h-7);
+  insetR.push({x,y,w,h,cx:t.cx,cy:t.cy})});
+ labelRects=keep}
+function insetTap(mx,my){const r=insetR.find(q=>mx>=q.x&&mx<q.x+q.w&&my>=q.y&&my<q.y+q.h);if(!r)return false;
+ if(bgLive&&S!==bgLive.S){toast('That view is the live game. Press "Back to the game" to jump there.');return true}
+ const cv=$('#dm');cam.x=r.cx-cv.clientWidth/2/cam.z;cam.y=r.cy-cv.clientHeight/2/cam.z;cam.follow=null;return true}
+function splitOpts(sel,none){const hs=S.tokens.filter(t=>t.h&&!t.exit),rs=S.rooms.filter(r=>r.n&&r.n!=='Passages');
+ return`<option value="">${none}</option>`+(hs.length?`<optgroup label="Follow a hero">${hs.map(t=>`<option value="h:${esc(String(t.h))}"${sel==='h:'+t.h?' selected':''}>${esc(t.n)}</option>`).join('')}</optgroup>`:'')+(rs.length?`<optgroup label="Watch a room">${rs.slice(0,120).map(r=>`<option value="r:${r.id}"${sel==='r:'+r.id?' selected':''}>${esc(r.n)}</option>`).join('')}</optgroup>`:'')}
+function awayText(){const L=liveMapId(),{a,c}=ensureMaps(),out=[];for(const m of a){if(m.id===L)continue;let hs;if(bgLive&&m.id===c){const ed=(S===bgLive.S?editS:S);hs=ed?(ed.tokens||[]).filter(t=>t.h&&!t.dead&&!t.exit).map(t=>t.n):[]}else hs=mapHeroes(m.id);if(hs.length)out.push(`${hs.join(' & ')} ${hs.length>1?'are':'is'} on ${m.n}`)}return out.length?out.join('. ')+'.':''}
+function renderSplitUI(force){if(IS_TV)return;const sec=$('#splitstat');if(!sec||(!force&&!sec.offsetParent))return;const ae=document.activeElement;if(!force&&ae&&ae.closest&&ae.closest('#dmvpick,#tvpick,#dmviews,#tvsplit'))return;
+ withLive(()=>{$('#dmviews').value=dmV.m||'off';const sp=S.tv.split||{m:'off'};$('#tvsplit').value=sp.m||'off';$('#dmspeed').checked=(S.opts||{}).dmspeed!==false;
+  $('#dmvpick').innerHTML=dmV.m==='pick'?[0,1,2].map(i=>`<select data-dv="${i}" aria-label="Small view ${i+1}">${splitOpts((dmV.list||[])[i]||'','No view')}</select>`).join(''):'';
+  const n=+sp.m;$('#tvpick').innerHTML=n?Array.from({length:n},(_,i)=>`<select data-tvp="${i}" aria-label="TV view ${i+1}">${splitOpts((sp.p||[])[i]||'','Where the TV box is')}</select>`).join(''):'';
+  const gs=heroGroups(false);let t=gs.length>1?`The party is in ${gs.length} groups: ${gs.map(g=>heroNames(g)).join(' · ')}.`:gs.length?'The party is together on this map.':'';const aw=awayText();if(aw)t+=(t?' ':'')+aw;sec.textContent=t})}
+if(!IS_TV){
+ $('#dmviews').addEventListener('change',e=>{dmV.m=e.target.value;saveDmV();renderSplitUI(true);if(dmV.m==='auto'&&withLive(()=>heroGroups(false).length)<2)toast('Small views appear as soon as the party splits up')});
+ $('#dmvpick').addEventListener('change',e=>{const i=e.target.dataset.dv;if(i===undefined)return;dmV.list=dmV.list||[];dmV.list[+i]=e.target.value;saveDmV()});
+ $('#tvsplit').addEventListener('change',e=>{withLive(()=>{const sp=S.tv.split||{};S.tv.split={m:e.target.value,p:sp.p||[]};changed();pushTV&&pushTV()});renderSplitUI(true)});
+ $('#tvpick').addEventListener('change',e=>{const i=e.target.dataset.tvp;if(i===undefined)return;withLive(()=>{const sp=S.tv.split||{m:'2',p:[]};sp.p=sp.p||[];sp.p[+i]=e.target.value;S.tv.split=sp;changed();pushTV&&pushTV()})});
+ $('#dmspeed').addEventListener('change',e=>{S.opts=S.opts||{};S.opts.dmspeed=e.target.checked;changed()});
+ setInterval(()=>renderSplitUI(false),1500);setTimeout(()=>renderSplitUI(true),200);
+}
 /* ---------- boot ---------- */
 function starter(){
  S=blank();
